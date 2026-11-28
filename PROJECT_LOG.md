@@ -92,7 +92,9 @@
 6. **120Hz 高刷抽屉性能与移动端排版**
    - 禁止在「计划」页使用多列 `<table>`（手机端会竖向挤字）或用 `grid-template-rows: 0fr → 1fr` 给复杂容器做动画（高刷屏易掉帧）。
    - 当前方案：全宽卡片/步骤列表（`.goal-grid` / `.step-list` / `.info-list`）+ `animateDrawer()` 单次测量高度 + Web Animations API + `translate3d` GPU 合成 + `contain: layout style / paint` + 移动端底栏 `backdrop-filter: blur(10px)`。
-7. **已知平台限制**
+7. **禁止禁用手机下拉刷新**
+   - 切勿在 `html` / `body` 上设置 `overscroll-behavior-y: none`（会导致 Android Chrome 与 PWA 下拉刷新失效）。
+8. **已知平台限制**
    - 部分 Android Chrome WebAPK 底部手势栏（小白条）底色由 Chromium 外壳控制，网页侧已做 `100dvh` + `env(safe-area-inset-*)` 适配。
 
 ---
@@ -125,7 +127,8 @@ git -C "web" push origin main
 - **全面屏安全区适配**（`0e5c0f7`）：统一 `manifest.json` `theme_color` 为 `#f5f1ea`，适配 `100dvh` 与 `env(safe-area-inset-*)`。
 - **计划页抽屉动画与 120Hz 高刷优化**（`8bb0d7f`、`8515ab0`、`72664fe`）：将 `<details>` 重构为 Web Animations API 抽屉手风琴，加入 `contain` 隔离与 GPU 合成；修复 `.toggle-row` 勾选圆圈左侧被裁切问题。
 - **计划页移动端排版重构**（`c393e34`）：移除「计划」页内导致手机竖向挤字的多列 `<table>`，全面改为全宽卡片与上下行步骤列表。
-- **交接文档脱敏**（`8f921df` 及本次提交）：建立通用 Agent 交接文档并移除所有个人隐私信息，使用者信息段留空由新 Agent 询问。
+- **交接文档脱敏**（`8f921df`、`6ddbd65`）：建立通用 Agent 交接文档并移除所有个人隐私信息，使用者信息段留空由新 Agent 询问。
+- **修复手机端无法下拉刷新**：移除 `web/style.css` 中 `html, body` 的 `overscroll-behavior-y: none`，恢复移动端 Chrome 与 PWA 原生下拉刷新。
 
 ### 2026-11-28
 - **学习计划制定（v1 → v2）**：建立 A/B 日整块 1 小时深潜闭环、4 周发音专项、计划外 Anki 与泛听、阶段性真人口语体系；输出总计划、进度表、表达本与第一周清单。
