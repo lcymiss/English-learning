@@ -148,8 +148,8 @@ function viewToday() {
   const done = p.items.filter((_, i) => rec.items[i]).length, pct = Math.round(done / p.items.length * 100);
   h += `<div class="chips"><span class="chip">第 ${p.week} 周</span><span class="chip">第${'一二三四'[p.phase]}阶段 · ${PHASES[p.phase].name}</span>
     <span class="chip">${TYPE_LABEL[p.type]}</span>${p.title ? `<span class="chip gray">${esc(p.title)}</span>` : ''}</div>
-    <div class="card"><div class="row"><b class="grow">核心 1 小时</b><span class="muted">${done}/${p.items.length}</span></div>
-    <div class="progress"><div style="width:${pct}%"></div></div></div>`;
+    <div class="card"><div class="row"><b class="grow">核心 1 小时</b><span class="muted prog-count" id="prog-count">${done}/${p.items.length}</span></div>
+    <div class="progress"><div id="prog-fill" class="${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div></div></div>`;
   h += p.items.map((it, i) => `<div class="task ${rec.items[i] ? 'done' : ''}" data-act="task" data-i="${i}">
       <div class="check">${rec.items[i] ? '✓' : ''}</div>
       <div class="task-body"><div class="task-top"><span class="time">${it.t}</span><span class="task-title">${esc(it.title)}</span></div>
@@ -177,8 +177,49 @@ function onToday(act, el) {
   else if (act === 'next') curDate = addDays(curDate, 1);
   else if (act === 'gotoday') curDate = today();
   else if (act === 'gostart') curDate = state.settings.startDate;
-  else if (act === 'task') { const r = getDay(curDate, true), i = el.dataset.i; r.items[i] = !r.items[i]; r._ts = Date.now(); save(); }
-  else if (act === 'anki') { const r = getDay(curDate, true); r.anki = !r.anki; r._ts = Date.now(); save(); }
+  else if (act === 'task') {
+    const r = getDay(curDate, true), i = el.dataset.i;
+    const nextDone = !r.items[i];
+    r.items[i] = nextDone; r._ts = Date.now(); save();
+    // 原地更新 DOM，让进度条增减与点击涟漪动画流畅播放
+    el.classList.toggle('done', nextDone);
+    const chk = el.querySelector('.check');
+    if (chk) {
+      chk.textContent = nextDone ? '✓' : '';
+      chk.classList.remove('pop'); void chk.offsetWidth;
+      if (nextDone) chk.classList.add('pop');
+    }
+    const p = dayPlan(curDate);
+    const done = p.items.filter((_, idx) => r.items[idx]).length;
+    const pct = Math.round(done / p.items.length * 100);
+    const fillEl = $('#prog-fill'), cntEl = $('#prog-count');
+    if (fillEl) {
+      fillEl.style.width = pct + '%';
+      fillEl.classList.toggle('complete', pct === 100);
+      fillEl.classList.add('grow-pulse');
+      clearTimeout(fillEl._pt);
+      fillEl._pt = setTimeout(() => fillEl.classList.remove('grow-pulse'), 450);
+    }
+    if (cntEl) {
+      cntEl.textContent = `${done}/${p.items.length}`;
+      cntEl.classList.remove('bump'); void cntEl.offsetWidth;
+      cntEl.classList.add('bump');
+      clearTimeout(cntEl._bt);
+      cntEl._bt = setTimeout(() => cntEl.classList.remove('bump'), 280);
+    }
+    return true;
+  }
+  else if (act === 'anki') {
+    const r = getDay(curDate, true); r.anki = !r.anki; r._ts = Date.now(); save();
+    const chk = el.querySelector('.check');
+    if (chk) {
+      chk.classList.toggle('on', r.anki);
+      chk.textContent = r.anki ? '✓' : '';
+      chk.classList.remove('pop'); void chk.offsetWidth;
+      if (r.anki) chk.classList.add('pop');
+    }
+    return true;
+  }
   else if (act === 'quickadd') {
     const expr = $('#q-expr').value.trim(); if (!expr) return toast('请先填写表达');
     state.expressions.unshift({ id: uid(), date: curDate, expr, meaning: $('#q-mean').value.trim(), source: $('#q-src').value.trim(), mine: '', anki: false, used: false, _ts: Date.now() });
@@ -289,8 +330,13 @@ function viewCheckin() {
 function onCheckin(act, el) {
   if (act === 'wprev') curWeek = Math.max(1, curWeek - 1);
   else if (act === 'wnext') curWeek++;
-  else if (act === 'goday') { curDate = el.dataset.d; location.hash = '#today'; return true; }
-  else if (act === 'human') { const w = state.weeks[curWeek] = state.weeks[curWeek] || {}; w.human = !w.human; w._ts = Date.now(); save(); }
+  else if (act === 'goday') { curDate = el.dataset.d; goTo('today'); return true; }
+  else if (act === 'human') {
+    const w = state.weeks[curWeek] = state.weeks[curWeek] || {}; w.human = !w.human; w._ts = Date.now(); save();
+    const chk = el.querySelector('.check');
+    if (chk) { chk.classList.toggle('on', w.human); chk.textContent = w.human ? '✓' : ''; chk.classList.remove('pop'); void chk.offsetWidth; if (w.human) chk.classList.add('pop'); }
+    return true;
+  }
   else return false;
   render(); return true;
 }
@@ -552,7 +598,7 @@ function updateSyncUI() {
 
 async function syncNow({ silent = false, push = true } = {}) {
   if (!syncCfg.token) {
-    if (!silent) { location.hash = '#settings'; toast('请先在设置中填写 GitHub Token'); }
+    if (!silent) { goTo('settings'); toast('请先在设置中填写 GitHub Token'); }
     return;
   }
   if (syncInFlight) return;
@@ -676,7 +722,7 @@ function onSettings(act) {
   return true;
 }
 
-/* ========== 路由 ========== */
+/* ========== 路由（2 层历史栈：非首页按返回回首页，首页按返回退出 APP） ========== */
 const VIEWS = {
   today: { render: viewToday, on: onToday },
   plan: { render: viewPlan, on: onPlan },
@@ -685,19 +731,114 @@ const VIEWS = {
   expr: { render: viewExpr, on: onExpr, after: afterExpr },
   settings: { render: viewSettings, on: onSettings, after: afterSettings },
 };
-function current() { const v = location.hash.slice(1); return VIEWS[v] ? v : 'today'; }
-function render() {
+let activeView = 'today';
+let hasHomeUnder = false;
+
+function current() {
+  if (typeof location !== 'undefined') {
+    const v = location.hash.slice(1);
+    if (VIEWS[v]) return v;
+  }
+  return activeView || 'today';
+}
+
+function goTo(view) {
+  if (!VIEWS[view]) view = 'today';
+  const cur = current();
+  if (view === cur) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (view === 'today') {
+    if (hasHomeUnder) {
+      // 弹出顶层页面回到首页，使历史栈深度保持为 1（在首页再按返回即可退出 APP）
+      history.back();
+      return;
+    }
+    history.replaceState({ tab: 'today' }, '', '#today');
+    activeView = 'today';
+  } else if (cur === 'today') {
+    history.pushState({ tab: view }, '', '#' + view);
+    hasHomeUnder = true;
+    activeView = view;
+  } else {
+    // 非首页之间切换只替换栈顶，保证无论切多少次，按一次返回都直接回首页
+    history.replaceState({ tab: view }, '', '#' + view);
+    hasHomeUnder = true;
+    activeView = view;
+  }
+  render({ animate: true, scrollTop: true });
+}
+
+function render(opts) {
   const v = current(), V = VIEWS[v], y = window.scrollY;
-  $('#main').innerHTML = V.render();
+  activeView = v;
+  const main = $('#main');
+  main.innerHTML = V.render();
+  if (opts && opts.animate) {
+    main.classList.remove('view-enter');
+    void main.offsetWidth;
+    main.classList.add('view-enter');
+  }
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === v));
   if (V.after) V.after();
   updateSyncUI();
-  window.scrollTo(0, y);
+  window.scrollTo(0, opts && opts.scrollTop ? 0 : y);
+}
+
+/* ========== 点击涟漪反馈 ========== */
+const RIPPLE_SEL = '.btn, .icon-btn, .task, #nav a, .week-grid .cell, .flag, .toggle-row, .sync-pill, details.phase > summary';
+function spawnRipple(e) {
+  const target = e.target && e.target.closest && e.target.closest(RIPPLE_SEL);
+  if (!target || target.disabled) return;
+  target.classList.add('ripple-host');
+  const rect = target.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height) * 2.1;
+  const x = (e.clientX || rect.left + rect.width / 2) - rect.left - size / 2;
+  const y = (e.clientY || rect.top + rect.height / 2) - rect.top - size / 2;
+  const wave = document.createElement('span');
+  wave.className = 'ripple-wave';
+  wave.style.cssText = `width:${size}px;height:${size}px;left:${x}px;top:${y}px`;
+  target.appendChild(wave);
+  wave.addEventListener('animationend', () => wave.remove(), { once: true });
+  setTimeout(() => wave.remove(), 650);
 }
 
 if (typeof document !== 'undefined' && document.getElementById('main')) {
-  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  // 初始化 2 层历史栈
+  const initHash = location.hash.slice(1);
+  if (initHash && VIEWS[initHash] && initHash !== 'today') {
+    history.replaceState({ tab: 'today' }, '', '#today');
+    history.pushState({ tab: initHash }, '', '#' + initHash);
+    hasHomeUnder = true;
+    activeView = initHash;
+  } else {
+    history.replaceState({ tab: 'today' }, '', '#today');
+    hasHomeUnder = false;
+    activeView = 'today';
+  }
+
+  window.addEventListener('popstate', () => {
+    const v = current();
+    hasHomeUnder = (v !== 'today');
+    activeView = v;
+    render({ animate: true, scrollTop: true });
+  });
+
+  // 拦截底部/侧边导航点击
+  $('#nav').addEventListener('click', e => {
+    const a = e.target.closest('a[data-view]');
+    if (!a) return;
+    e.preventDefault();
+    goTo(a.dataset.view);
+  });
+
+  // 全局点击涟漪（pointerdown 保证手机触控零延迟）
+  document.addEventListener('pointerdown', spawnRipple, { passive: true });
+
   $('#main').addEventListener('click', e => {
+    const navLink = e.target.closest('a[href^="#"]');
+    if (navLink) {
+      const targetView = navLink.getAttribute('href').slice(1);
+      if (VIEWS[targetView]) { e.preventDefault(); goTo(targetView); return; }
+    }
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act;
     if (act === 'copyprompt') { e.stopPropagation(); copyText(PROMPTS[el.dataset.k].text); return; }

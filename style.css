@@ -111,18 +111,33 @@ label.field > span { display: block; font-size: 13px; color: var(--muted); margi
 .day-title { text-align: center; }
 .day-title .big { font: 600 24px/1.3 var(--serif); letter-spacing: -.01em; }
 .day-title .sub { font-size: 13px; color: var(--muted); min-height: 20px; }
-.progress { height: 6px; background: var(--bg-2); border-radius: 99px; overflow: hidden; margin: 10px 0 2px; }
-.progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--warn)); border-radius: 99px; transition: width .4s ease; }
+.progress { height: 8px; background: var(--bg-2); border-radius: 99px; overflow: hidden; margin: 10px 0 2px;
+  box-shadow: inset 0 1px 2px rgba(60, 40, 20, .08); position: relative; }
+.progress > div { height: 100%; width: 0; border-radius: 99px; position: relative; overflow: hidden;
+  background: linear-gradient(90deg, var(--accent), var(--warn));
+  transition: width .55s cubic-bezier(.22, 1, .36, 1), background .45s ease, box-shadow .4s ease; }
+.progress > div::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, .38) 50%, transparent 80%);
+  transform: translateX(-100%); animation: progSheen 2.4s cubic-bezier(.4, 0, .2, 1) infinite; }
+.progress > div.grow-pulse { box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent); }
+.progress > div.complete { background: linear-gradient(90deg, var(--ok), #7aa37d);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ok) 45%, transparent); }
+@keyframes progSheen { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(120%); } }
+.prog-count { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), color .25s; display: inline-block; }
+.prog-count.bump { transform: scale(1.18); color: var(--accent); }
 .task { display: flex; gap: 14px; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px;
-  background: var(--card); cursor: pointer; transition: border-color .15s, background .2s; box-shadow: var(--shadow); }
+  background: var(--card); cursor: pointer; transition: border-color .2s, background .28s ease, box-shadow .25s ease, transform .15s ease;
+  box-shadow: var(--shadow); -webkit-tap-highlight-color: transparent; }
 .task:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .task.done { background: var(--ok-soft); border-color: transparent; box-shadow: none; }
 .task.done .task-title { text-decoration: line-through; text-decoration-color: var(--ok); color: var(--muted); }
 .task.done p { opacity: .7; }
 .check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--muted) 60%, transparent);
   flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700;
-  transition: all .2s; }
-.task.done .check, .check.on { background: var(--ok); border-color: var(--ok); }
+  transition: background .25s ease, border-color .25s ease, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.task.done .check, .check.on { background: var(--ok); border-color: var(--ok); transform: scale(1.06); }
+.check.pop { animation: checkPop .38s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes checkPop { 0% { transform: scale(.7); } 60% { transform: scale(1.22); } 100% { transform: scale(1.06); } }
 .task-body { flex: 1; min-width: 0; }
 .task-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; letter-spacing: .02em; }
@@ -218,4 +233,28 @@ ul.clean li::marker { color: var(--accent); }
 .sync-steps li { margin-bottom: 4px; }
 .token-row { display: flex; gap: 6px; }
 .token-row input { flex: 1; }
+
+/* ---------- 点击涟漪与页面过渡动画 ---------- */
+.ripple-host { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.ripple-wave { position: absolute; border-radius: 50%; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  transform: scale(0); opacity: .75;
+  animation: rippleOut .55s cubic-bezier(.22, 1, .36, 1) forwards; }
+.btn.primary .ripple-wave { background: rgba(255, 255, 255, .36); }
+.task.done .ripple-wave { background: color-mix(in srgb, var(--ok) 28%, transparent); }
+@keyframes rippleOut {
+  0% { transform: scale(0); opacity: .75; }
+  70% { opacity: .28; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.view-enter { animation: viewIn .24s cubic-bezier(.22, 1, .36, 1); }
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ripple-wave, .view-enter, .progress > div::after, .check.pop { animation: none !important; }
+  .progress > div { transition: width .15s linear; }
+}
+
 
