@@ -1,0 +1,721 @@
+'use strict';
+
+/* ========== 状态 ========== */
+const KEY = 'english-plan-v1';
+const SYNC_KEY = 'english-plan-sync-v1';
+const GIST_FILE = 'english-plan-state.json';
+const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const TYPE_LABEL = { A: 'A 日 · 听说', B: 'B 日 · 读写', S: '综合日' };
+
+function defaultState() {
+  return {
+    version: 1, updatedAt: 0,
+    settings: { startDate: '2026-11-30', accent: '' },
+    days: {},        // 'YYYY-MM-DD': { items: {0:true}, anki: bool, ext: 分钟, note: '', _ts }
+    weeks: {},       // '1': { human: bool, progress, block, adjust, _ts }
+    metrics: [],     // { id, date, wpm, listen, speak, write, ext, note, _ts }
+    expressions: [], // { id, date, expr, meaning, source, mine, anki, used, _ts }
+    milestones: {},  // 'p1-0': true
+    deleted: {},     // id: timestamp (用于跨设备同步删除)
+  };
+}
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.version) {
+      const d = defaultState();
+      return { ...d, ...s, settings: { ...d.settings, ...s.settings }, deleted: s.deleted || {} };
+    }
+  } catch (e) { /* ignore */ }
+  return defaultState();
+}
+let state = loadState();
+function saveLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('保存失败：' + e.message); }
+}
+function save(opts) {
+  state.updatedAt = Date.now();
+  saveLocal();
+  if (!opts || !opts.noSync) scheduleSync();
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ========== 日期 ========== */
+function parseD(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function fmtD(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+function addDays(s, n) { const d = parseD(s); d.setDate(d.getDate() + n); return fmtD(d); }
+function addMonths(s, n) { const d = parseD(s); d.setMonth(d.getMonth() + n); return fmtD(d); }
+function diffDays(a, b) { const A = parseD(a), B = parseD(b); return Math.round((Date.UTC(B.getFullYear(), B.getMonth(), B.getDate()) - Date.UTC(A.getFullYear(), A.getMonth(), A.getDate())) / 864e5); }
+function today() { return fmtD(new Date()); }
+function fmtCN(s) { const d = parseD(s); return `${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}`; }
+function fmtShort(s) { const d = parseD(s); return `${d.getMonth() + 1}/${d.getDate()}`; }
+
+/* ========== 计划逻辑 ========== */
+function phaseIdx(date) {
+  const s = state.settings.startDate;
+  if (date < s) return -1;
+  for (let i = 0; i < 3; i++) if (date < addMonths(s, PHASES[i].months[1])) return i;
+  return 3;
+}
+function phaseRange(i) {
+  const s = state.settings.startDate, P = PHASES[i];
+  return { start: addMonths(s, P.months[0]), end: P.months[1] == null ? null : addDays(addMonths(s, P.months[1]), -1) };
+}
+function weekOf(date) { return Math.floor(diffDays(state.settings.startDate, date) / 7) + 1; }
+function weekStart(w) { return addDays(state.settings.startDate, (w - 1) * 7); }
+function resName() {
+  const a = state.settings.accent;
+  return a === 'us' ? "Rachel's English" : a === 'uk' ? 'BBC Learning English' : "Rachel's English / BBC Learning English";
+}
+function fill(str, ctx) { return str.replace(/\{(\w+)\}/g, (m, k) => (ctx[k] != null ? ctx[k] : m)); }
+
+function dayPlan(date) {
+  const week = weekOf(date), wd = parseD(date).getDay();
+  const type = wd === 0 ? 'S' : (wd % 2 ? 'A' : 'B');
+  const pi = phaseIdx(date);
+  if (pi < 0) return { date, week: 0, wd, type, phase: -1, items: [], title: '' };
+  const P = PHASES[pi];
+  const ctx = { res: resName() };
+  if (week === 1 && WEEK1[wd]) {
+    return { date, week, wd, type, phase: pi, title: WEEK1[wd].title, items: WEEK1[wd].items.map(it => ({ ...it, desc: fill(it.desc, ctx) })) };
+  }
+  const slot = type === 'A' ? (wd - 1) / 2 : type === 'B' ? wd / 2 - 1 : 0;
+  ctx.pod = P.podcasts[slot % P.podcasts.length];
+  ctx.read = P.reading[slot % P.reading.length];
+  ctx.wp = WRITING[(week * 3 + slot) % WRITING.length];
+  let key = type, title = '';
+  if (type === 'A' && pi === 0 && week <= 4) {
+    key = 'A_pron';
+    const pr = PRON[week - 1];
+    ctx.pron = fill(`第 ${week} 周 · ${pr.title}：${pr.focus}。${pr.how}。`, ctx);
+    title = '发音专项：' + pr.title;
+  }
+  if (type === 'S') {
+    if (pi === 0) key = (week >= 9 && week % 2 === 0) ? 'S_human' : 'S';
+    else if (pi === 1) key = week % 2 === 0 ? 'S_human' : 'S';
+    else if (pi === 2) key = week % 2 ? 'S_listen' : 'S_write';
+    else key = 'S';
+    if (key !== 'S' || pi === 3) title = '真人口语';
+  }
+  return { date, week, wd, type, phase: pi, title, items: P.tpl[key].map(it => ({ ...it, desc: fill(it.desc, ctx) })) };
+}
+
+function getDay(date, create) {
+  let r = state.days[date];
+  if (!r && create) r = state.days[date] = { items: {}, anki: false, ext: 0, note: '' };
+  return r || { items: {}, anki: false, ext: 0, note: '' };
+}
+function dayRatio(date) {
+  const p = dayPlan(date); if (!p.items.length) return 0;
+  const r = getDay(date); let n = 0;
+  p.items.forEach((_, i) => { if (r.items[i]) n++; });
+  return n / p.items.length;
+}
+
+/* ========== 工具 ========== */
+const $ = s => document.querySelector(s);
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
+function copyText(text) {
+  const done = () => toast('已复制');
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done)); }
+  else fallbackCopy(text, done);
+}
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); cb(); } catch (e) { toast('复制失败'); } ta.remove();
+}
+function download(name, content, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 100);
+}
+
+/* ========== 视图：今日 ========== */
+let curDate = null;
+function viewToday() {
+  const s = state.settings.startDate, t = today();
+  if (!curDate) curDate = t < s ? s : t;
+  const p = dayPlan(curDate), rec = getDay(curDate);
+  let h = `<div class="day-nav">
+    <button class="icon-btn" data-act="prev" aria-label="前一天">‹</button>
+    <div class="day-title"><div class="big">${fmtCN(curDate)}</div>
+      <div class="sub">${curDate === t ? '今天' : `<button class="link" data-act="gotoday">回到今天</button>`}</div></div>
+    <button class="icon-btn" data-act="next" aria-label="后一天">›</button></div>`;
+  if (t < s) h += `<div class="banner">计划将于 ${fmtCN(s)} 开始，还有 ${diffDays(t, s)} 天。可以先预览每天的安排。</div>`;
+  if (p.phase < 0) return h + `<div class="card empty">这一天在计划开始之前。<br><br><button class="btn primary" data-act="gostart">查看第 1 天</button></div>`;
+
+  const done = p.items.filter((_, i) => rec.items[i]).length, pct = Math.round(done / p.items.length * 100);
+  h += `<div class="chips"><span class="chip">第 ${p.week} 周</span><span class="chip">第${'一二三四'[p.phase]}阶段 · ${PHASES[p.phase].name}</span>
+    <span class="chip">${TYPE_LABEL[p.type]}</span>${p.title ? `<span class="chip gray">${esc(p.title)}</span>` : ''}</div>
+    <div class="card"><div class="row"><b class="grow">核心 1 小时</b><span class="muted">${done}/${p.items.length}</span></div>
+    <div class="progress"><div style="width:${pct}%"></div></div></div>`;
+  h += p.items.map((it, i) => `<div class="task ${rec.items[i] ? 'done' : ''}" data-act="task" data-i="${i}">
+      <div class="check">${rec.items[i] ? '✓' : ''}</div>
+      <div class="task-body"><div class="task-top"><span class="time">${it.t}</span><span class="task-title">${esc(it.title)}</span></div>
+      <p>${esc(it.desc)}</p>
+      ${it.prompt || it.metric ? `<div class="actions">
+        ${it.prompt ? `<button class="btn sm" data-act="copyprompt" data-k="${it.prompt}">复制「${PROMPTS[it.prompt].name}」提示词</button>` : ''}
+        ${it.metric ? `<a class="btn sm" href="#metrics">去记录指标</a>` : ''}</div>` : ''}
+      </div></div>`).join('');
+
+  h += `<div class="card"><h2>1 小时之外</h2>
+    <div class="toggle-row" data-act="anki"><div class="check ${rec.anki ? 'on' : ''}">${rec.anki ? '✓' : ''}</div><span>Anki 复习 10 分钟</span></div>
+    <label class="field"><span>今日泛听（分钟）</span><input type="number" min="0" step="5" data-field="ext" value="${rec.ext || ''}" placeholder="通勤、做饭时听了多久"></label>
+    <label class="field"><span>今日笔记</span><textarea data-field="note" placeholder="今天的卡点、心得、想问 AI 的问题…">${esc(rec.note)}</textarea></label></div>`;
+
+  h += `<div class="card"><h2>快速记录表达</h2>
+    <div class="grid2"><label class="field"><span>表达</span><input type="text" id="q-expr" placeholder="如 shore up"></label>
+    <label class="field"><span>含义</span><input type="text" id="q-mean" placeholder="加强、支撑"></label></div>
+    <label class="field"><span>原句（可选）</span><input type="text" id="q-src" placeholder="The central bank cut rates to shore up confidence."></label>
+    <button class="btn primary" data-act="quickadd">添加到表达本</button>
+    <span class="muted">　今天已记 ${state.expressions.filter(e => e.date === curDate).length} 条</span></div>`;
+  return h;
+}
+function onToday(act, el) {
+  if (act === 'prev') curDate = addDays(curDate, -1);
+  else if (act === 'next') curDate = addDays(curDate, 1);
+  else if (act === 'gotoday') curDate = today();
+  else if (act === 'gostart') curDate = state.settings.startDate;
+  else if (act === 'task') { const r = getDay(curDate, true), i = el.dataset.i; r.items[i] = !r.items[i]; r._ts = Date.now(); save(); }
+  else if (act === 'anki') { const r = getDay(curDate, true); r.anki = !r.anki; r._ts = Date.now(); save(); }
+  else if (act === 'quickadd') {
+    const expr = $('#q-expr').value.trim(); if (!expr) return toast('请先填写表达');
+    state.expressions.unshift({ id: uid(), date: curDate, expr, meaning: $('#q-mean').value.trim(), source: $('#q-src').value.trim(), mine: '', anki: false, used: false, _ts: Date.now() });
+    save(); toast('已添加');
+  } else return false;
+  render(); return true;
+}
+
+/* ========== 视图：计划 ========== */
+function routineTable(items, ctx) {
+  return `<div class="table-wrap"><table>${items.map(it => `<tr><td class="time" style="white-space:nowrap">${it.t}</td><td><b>${esc(it.title)}</b><br><span class="muted">${esc(fill(it.desc, ctx))}</span></td></tr>`).join('')}</table></div>`;
+}
+function viewPlan() {
+  const cur = phaseIdx(today());
+  let h = `<h1>总计划</h1>
+  <div class="card"><h2>目标与现实预期</h2><div class="table-wrap"><table><tr><th>技能</th><th>目标</th><th>预期</th><th>验收</th></tr>
+  ${GOALS.map(g => `<tr><td><b>${g.skill}</b></td><td>${g.goal}</td><td style="white-space:nowrap">${g.expect}</td><td class="muted">${g.check}</td></tr>`).join('')}</table></div>
+  <p class="muted">"接近母语"是长期方向，不是 18 个月的验收标准。</p></div>
+  <div class="card"><h2>每周结构</h2><div class="table-wrap"><table>
+  <tr><td><b>周一 / 三 / 五</b></td><td>A 日：听说</td></tr><tr><td><b>周二 / 四 / 六</b></td><td>B 日：读写</td></tr>
+  <tr><td><b>周日</b></td><td>综合日（长播客 / 真人口语 / 周复盘）</td></tr></table></div>
+  <h3>通用规则</h3><ul class="clean">${RULES.map(r => `<li>${r}</li>`).join('')}</ul></div>
+  <h2 style="margin-top:20px">阶段详情</h2>`;
+  PHASES.forEach((P, i) => {
+    const r = phaseRange(i), ctx = { pod: P.podcasts.join(' / '), read: P.reading.join(' / '), wp: '（每天轮换题目）', pron: '按周轮换：元音 → 难辅音 → 重音与弱读 → 连读与语调', res: resName() };
+    const ms = P.milestones.map((m, j) => { const k = `${P.id}-${j}`, on = state.milestones[k];
+      return `<div class="toggle-row" data-act="ms" data-k="${k}"><div class="check ${on ? 'on' : ''}">${on ? '✓' : ''}</div><span>${esc(m)}</span></div>`; }).join('');
+    const msDone = P.milestones.filter((_, j) => state.milestones[`${P.id}-${j}`]).length;
+    h += `<details class="phase" ${i === Math.max(cur, 0) ? 'open' : ''}><summary><div>
+      <div class="phase-name">第${'一二三四'[i]}阶段：${P.name} ${i === cur ? '<span class="chip">进行中</span>' : ''}</div>
+      <div class="muted">${r.start} ~ ${r.end || '长期'} · ${P.level} · 里程碑 ${msDone}/${P.milestones.length}</div></div></summary>
+      <div class="phase-body"><p><b>目标：</b>${P.goal}</p><h3>材料</h3><ul class="clean">${P.materials.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      ${P.tpl.A_pron ? `<h3>第 1–4 周发音专项</h3><div class="table-wrap"><table>${PRON.map((p, k) => `<tr><td style="white-space:nowrap">第 ${k + 1} 周</td><td><b>${p.title}</b><br><span class="muted">${esc(p.focus)}</span></td></tr>`).join('')}</table></div>
+        <h3>A 日（第 1–4 周）</h3>${routineTable(P.tpl.A_pron, ctx)}<h3>A 日（第 5 周起）</h3>` : '<h3>A 日</h3>'}
+      ${routineTable(P.tpl.A, ctx)}<h3>B 日</h3>${routineTable(P.tpl.B, ctx)}
+      <h3>周日</h3><p class="muted">${P.sundayNote}</p><h3>验收里程碑</h3>${ms}</div></details>`;
+  });
+  h += `<div class="card"><h2>真人口语渠道（第 3 个月起）</h2><div class="table-wrap"><table><tr><th>渠道</th><th>费用</th><th>说明</th></tr>
+    ${CHANNELS.map(c => `<tr><td><b>${c.name}</b></td><td style="white-space:nowrap">${c.cost}</td><td class="muted">${c.note}</td></tr>`).join('')}</table></div></div>
+  <div class="card"><h2>费用说明</h2><div class="table-wrap"><table>${COSTS.map(c => `<tr><td><b>${c.item}</b></td><td class="muted">${c.note}</td></tr>`).join('')}</table></div></div>
+  <div class="card"><h2>AI 提示词</h2>${Object.entries(PROMPTS).map(([k, p]) => `<div class="row" style="margin-top:10px"><b class="grow">${p.name}</b>
+    <button class="btn sm" data-act="copyprompt" data-k="${k}">复制</button></div><div class="prompt-box">${esc(p.text)}</div>`).join('')}</div>`;
+  return h;
+}
+function onPlan(act, el) {
+  if (act === 'ms') { const k = el.dataset.k; state.milestones[k] = !state.milestones[k]; save(); render(); return true; }
+  return false;
+}
+
+/* ========== 视图：打卡 ========== */
+let curWeek = null;
+function streak() {
+  const s = state.settings.startDate; let d = today(), n = 0;
+  if (dayRatio(d) < 1) d = addDays(d, -1);
+  while (d >= s && dayRatio(d) === 1) { n++; d = addDays(d, -1); }
+  return n;
+}
+function viewCheckin() {
+  const t = today(), s = state.settings.startDate, nowWeek = t < s ? 1 : weekOf(t);
+  if (!curWeek) curWeek = nowWeek;
+  const ws = weekStart(curWeek), wr = state.weeks[curWeek] || {};
+  let ext = 0; const cells = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), p = dayPlan(d), r = getDay(d), ratio = dayRatio(d);
+    ext += Number(r.ext) || 0;
+    cells.push(`<div class="cell ${d === t ? 'today' : ''}" data-act="goday" data-d="${d}"><div class="d">${WD[p.wd].slice(1)}</div>
+      <div class="ty">${fmtShort(d)} · ${p.type === 'S' ? '综' : p.type}</div>
+      <div class="st"><span class="dot ${ratio === 1 ? 'full' : ratio > 0 ? 'part' : ''}"></span></div><div class="ty">${r.anki ? 'Anki✓' : 'Anki–'}</div></div>`);
+  }
+  const we = addDays(ws, 6), newExpr = state.expressions.filter(e => e.date >= ws && e.date <= we).length;
+  const fullDays = Object.keys(state.days).filter(d => dayRatio(d) === 1).length;
+  const ankiDays = Object.values(state.days).filter(r => r.anki).length;
+  const totalExt = Object.values(state.days).reduce((a, r) => a + (Number(r.ext) || 0), 0);
+
+  let heat = '';
+  const maxW = Math.max(nowWeek, curWeek, 4);
+  for (let w = 1; w <= maxW; w++) {
+    heat += '<div class="col">';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(weekStart(w), i), ratio = dayRatio(d), lv = ratio === 0 ? 0 : ratio < .5 ? 1 : ratio < 1 ? 2 : (getDay(d).anki ? 4 : 3);
+      heat += `<div class="hc l${lv} ${d > t ? 'future' : ''}" title="${d}" data-act="goday" data-d="${d}"></div>`;
+    }
+    heat += '</div>';
+  }
+  return `<h1>打卡</h1>
+  <div class="card"><div class="stats">
+    <div class="stat"><div class="n">${streak()}</div><div class="l">连续完成（天）</div></div>
+    <div class="stat"><div class="n">${fullDays}</div><div class="l">累计完成核心 1 小时</div></div>
+    <div class="stat"><div class="n">${ankiDays}</div><div class="l">Anki 打卡天数</div></div>
+    <div class="stat"><div class="n">${(totalExt / 60).toFixed(1)}</div><div class="l">累计泛听（小时）</div></div>
+    <div class="stat"><div class="n">${state.expressions.length}</div><div class="l">表达总数</div></div></div></div>
+  <div class="card"><h2>每日热力图</h2><div class="heat">${heat}</div>
+    <p class="muted">每列是一周（周一到周日）。颜色越深完成度越高，最深色表示核心 1 小时 + Anki 都完成。点格子可以跳到那一天。</p></div>
+  <div class="card"><div class="day-nav"><button class="icon-btn" data-act="wprev">‹</button>
+    <div class="day-title"><div class="big">第 ${curWeek} 周</div><div class="sub">${ws} ~ ${we}${curWeek <= 4 && phaseIdx(ws) === 0 ? ' · 发音：' + PRON[curWeek - 1].title : ''}</div></div>
+    <button class="icon-btn" data-act="wnext">›</button></div>
+    <div class="week-grid">${cells.join('')}</div>
+    <p class="muted legend"><span><i class="dot full"></i>完成</span><span><i class="dot part"></i>部分完成</span><span><i class="dot"></i>未开始</span><span>· 点某一天去勾选任务</span></p>
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><div class="n">${(ext / 60).toFixed(1)}</div><div class="l">本周泛听（小时）· 目标 3+</div></div>
+      <div class="stat"><div class="n">${newExpr}</div><div class="l">本周新增表达</div></div></div>
+    <div class="toggle-row" data-act="human"><div class="check ${wr.human ? 'on' : ''}">${wr.human ? '✓' : ''}</div><span>本周进行了真人口语</span></div>
+    <h3>周复盘</h3>
+    <label class="field"><span>最大进步</span><textarea data-wfield="progress">${esc(wr.progress)}</textarea></label>
+    <label class="field"><span>最大卡点</span><textarea data-wfield="block">${esc(wr.block)}</textarea></label>
+    <label class="field"><span>下周调整</span><textarea data-wfield="adjust">${esc(wr.adjust)}</textarea></label></div>`;
+}
+function onCheckin(act, el) {
+  if (act === 'wprev') curWeek = Math.max(1, curWeek - 1);
+  else if (act === 'wnext') curWeek++;
+  else if (act === 'goday') { curDate = el.dataset.d; location.hash = '#today'; return true; }
+  else if (act === 'human') { const w = state.weeks[curWeek] = state.weeks[curWeek] || {}; w.human = !w.human; w._ts = Date.now(); save(); }
+  else return false;
+  render(); return true;
+}
+
+/* ========== 视图：指标 ========== */
+const METRICS = [
+  { k: 'wpm', name: '阅读速度', unit: 'WPM' },
+  { k: 'listen', name: '听力要点正确数', unit: '/5' },
+  { k: 'speak', name: '连续口语时长', unit: '分钟' },
+  { k: 'write', name: '20 分钟写作字数', unit: '词' },
+];
+function chart(m, rows) {
+  const pts = rows.filter(r => r[m.k] !== '' && r[m.k] != null && !isNaN(r[m.k])).map(r => ({ d: r.date, v: Number(r[m.k]) }));
+  const last = pts.length ? pts[pts.length - 1].v : '–';
+  let svg = '';
+  if (pts.length) {
+    const W = 300, H = 110, pad = 14, vs = pts.map(p => p.v), min = Math.min(...vs), max = Math.max(...vs), span = max - min || 1;
+    const xy = pts.map((p, i) => [pts.length === 1 ? W / 2 : pad + i * (W - 2 * pad) / (pts.length - 1), H - pad - (p.v - min) / span * (H - 2 * pad)]);
+    svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${xy.map(p => p.join(',')).join(' ')}"/>
+      ${xy.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--accent)"><title>${pts[i].d}: ${pts[i].v}</title></circle>`).join('')}</svg>`;
+  } else svg = `<div class="empty" style="padding:30px 0">暂无数据</div>`;
+  return `<div class="chart"><div class="ct"><span>${m.name}</span><b>${last} ${pts.length ? m.unit : ''}</b></div>${svg}</div>`;
+}
+function viewMetrics() {
+  const s = state.settings.startDate, t = today(), rows = [...state.metrics].sort((a, b) => a.date < b.date ? -1 : 1);
+  let w = 1; while (weekStart(w) < t && addDays(weekStart(w), 6) < t) w += 4;
+  return `<h1>核心指标</h1>
+  <div class="banner">每 4 周测一次。下一次：第 ${w} 周（${weekStart(w)} ~ ${addDays(weekStart(w), 6)}）</div>
+  <div class="card"><div class="charts">${METRICS.map(m => chart(m, rows)).join('')}</div></div>
+  <div class="card"><h2>新增记录</h2>
+    <div class="grid2"><label class="field"><span>日期</span><input type="date" id="m-date" value="${t < s ? s : t}"></label>
+    <label class="field"><span>阅读速度（WPM）</span><input type="number" id="m-wpm" placeholder="字数 ÷ 分钟数"></label>
+    <label class="field"><span>听力要点正确数（0–5）</span><input type="number" id="m-listen" min="0" max="5"></label>
+    <label class="field"><span>连续口语时长（分钟）</span><input type="number" id="m-speak" step="0.5"></label>
+    <label class="field"><span>20 分钟写作字数</span><input type="number" id="m-write"></label>
+    <label class="field"><span>备注</span><input type="text" id="m-note"></label></div>
+    <button class="btn primary" data-act="addmetric">保存</button></div>
+  <div class="card"><h2>历史记录</h2>${rows.length ? `<div class="table-wrap"><table><tr><th>日期</th><th>WPM</th><th>听力</th><th>口语</th><th>写作</th><th>备注</th><th></th></tr>
+    ${rows.map(r => `<tr><td>${r.date}</td><td>${esc(r.wpm)}</td><td>${esc(r.listen)}</td><td>${esc(r.speak)}</td><td>${esc(r.write)}</td><td class="muted">${esc(r.note)}</td>
+    <td><button class="btn sm danger" data-act="delmetric" data-id="${r.id}">删除</button></td></tr>`).join('')}</table></div>` : '<div class="empty">还没有记录。第 1 周的 4 项基线测完后记在这里。</div>'}
+  <h3>测量方法</h3><ul class="clean muted">
+    <li>阅读速度：800 词左右的《经济学人》文章计时，WPM = 字数 ÷ 分钟数</li>
+    <li>听力：盲听 The Intelligence 一期，写 5 个要点，对照文字稿数出正确个数</li>
+    <li>口语：与 AI 对话时，没有超过 5 秒卡顿的最长连续时间</li>
+    <li>写作：20 分钟内写完的、可读的英文字数</li></ul></div>`;
+}
+function onMetrics(act, el) {
+  if (act === 'addmetric') {
+    const v = id => $('#m-' + id).value.trim();
+    if (!v('date')) return toast('请选择日期'), true;
+    if (!['wpm', 'listen', 'speak', 'write'].some(k => v(k))) return toast('至少填写一项指标'), true;
+    state.metrics.push({ id: uid(), date: v('date'), wpm: v('wpm'), listen: v('listen'), speak: v('speak'), write: v('write'), note: v('note'), _ts: Date.now() });
+    save(); toast('已保存');
+  } else if (act === 'delmetric') {
+    if (!confirm('删除这条记录？')) return true;
+    state.deleted[el.dataset.id] = Date.now();
+    state.metrics = state.metrics.filter(m => m.id !== el.dataset.id); save();
+  } else return false;
+  render(); return true;
+}
+
+/* ========== 视图：表达本 ========== */
+const exprUI = { q: '', filter: 'all', form: false, edit: null };
+function viewExpr() {
+  const q = exprUI.q.toLowerCase();
+  const list = state.expressions.filter(e => (exprUI.filter === 'all' || (exprUI.filter === 'noanki' && !e.anki) || (exprUI.filter === 'unused' && !e.used))
+    && (!q || [e.expr, e.meaning, e.source, e.mine].join(' ').toLowerCase().includes(q)));
+  const ed = exprUI.edit ? state.expressions.find(e => e.id === exprUI.edit) || {} : {};
+  const pending = state.expressions.filter(e => !e.anki).length;
+  return `<h1>表达本</h1>
+  <div class="card"><div class="row"><input type="text" class="grow" style="width:auto" id="e-q" placeholder="搜索表达、含义、例句…" value="${esc(exprUI.q)}">
+    <select id="e-filter" style="width:auto"><option value="all">全部</option><option value="noanki">未加入 Anki</option><option value="unused">还没用过</option></select>
+    <button class="btn primary" data-act="eform">${exprUI.form ? '收起' : '＋ 新增'}</button></div>
+    <div class="row" style="margin-top:10px"><span class="muted grow">共 ${state.expressions.length} 条，${pending} 条未加入 Anki</span>
+    <button class="btn sm" data-act="eanki" ${pending ? '' : 'disabled'}>导出未加入的到 Anki</button></div></div>
+  ${exprUI.form ? `<div class="card"><h2>${exprUI.edit ? '编辑' : '新增'}表达</h2>
+    <div class="grid2"><label class="field"><span>表达 *</span><input type="text" id="e-expr" value="${esc(ed.expr)}" placeholder="shore up"></label>
+    <label class="field"><span>含义</span><input type="text" id="e-mean" value="${esc(ed.meaning)}" placeholder="加强、支撑（摇摇欲坠的东西）"></label></div>
+    <label class="field"><span>原句（出处）</span><textarea id="e-src" placeholder="The central bank cut rates to shore up confidence. (The Economist)">${esc(ed.source)}</textarea></label>
+    <label class="field"><span>我的造句</span><textarea id="e-mine" placeholder="The company is raising prices to shore up its margins.">${esc(ed.mine)}</textarea></label>
+    <button class="btn primary" data-act="esave">保存</button> ${exprUI.edit ? '<button class="btn" data-act="ecancel">取消</button>' : ''}</div>` : ''}
+  ${list.length ? list.map(e => `<div class="expr"><div class="expr-head"><span class="expr-word">${esc(e.expr)}</span><span class="muted">${e.date}</span></div>
+    ${e.meaning ? `<div>${esc(e.meaning)}</div>` : ''}${e.source ? `<div class="src">${esc(e.source)}</div>` : ''}${e.mine ? `<div class="mine">${esc(e.mine)}</div>` : ''}
+    <div class="flags"><button class="flag ${e.anki ? 'on' : ''}" data-act="eflag" data-f="anki" data-id="${e.id}">${e.anki ? '✓ ' : ''}已加入 Anki</button>
+    <button class="flag ${e.used ? 'on' : ''}" data-act="eflag" data-f="used" data-id="${e.id}">${e.used ? '✓ ' : ''}已在口语/写作中用过</button>
+    <span class="grow"></span><button class="link" data-act="eedit" data-id="${e.id}">编辑</button>
+    <button class="link" style="color:var(--danger)" data-act="edel" data-id="${e.id}">删除</button></div></div>`).join('')
+    : `<div class="card empty">${state.expressions.length ? '没有符合条件的表达' : '还没有表达。阅读、听播客时遇到地道搭配就记下来。'}</div>`}`;
+}
+function afterExpr() {
+  const f = $('#e-filter'); if (f) f.value = exprUI.filter;
+  const q = $('#e-q'); if (q) q.oninput = () => { exprUI.q = q.value; const pos = q.selectionStart; render(); const n = $('#e-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  if (f) f.onchange = () => { exprUI.filter = f.value; render(); };
+}
+function onExpr(act, el) {
+  const id = el.dataset.id, find = () => state.expressions.find(e => e.id === id);
+  if (act === 'eform') { exprUI.form = !exprUI.form; exprUI.edit = null; }
+  else if (act === 'ecancel') { exprUI.form = false; exprUI.edit = null; }
+  else if (act === 'eedit') { exprUI.form = true; exprUI.edit = id; window.scrollTo(0, 0); }
+  else if (act === 'esave') {
+    const expr = $('#e-expr').value.trim(); if (!expr) return toast('请填写表达'), true;
+    const data = { expr, meaning: $('#e-mean').value.trim(), source: $('#e-src').value.trim(), mine: $('#e-mine').value.trim(), _ts: Date.now() };
+    const target = exprUI.edit && state.expressions.find(e => e.id === exprUI.edit);
+    if (target) Object.assign(target, data);
+    else state.expressions.unshift({ id: uid(), date: today(), anki: false, used: false, ...data });
+    exprUI.form = false; exprUI.edit = null; save(); toast('已保存');
+  }
+  else if (act === 'eflag') { const e = find(); e[el.dataset.f] = !e[el.dataset.f]; e._ts = Date.now(); save(); }
+  else if (act === 'edel') { if (!confirm('删除这条表达？')) return true; state.deleted[id] = Date.now(); state.expressions = state.expressions.filter(e => e.id !== id); save(); }
+  else if (act === 'eanki') {
+    const list = state.expressions.filter(e => !e.anki);
+    const clean = s => String(s || '').replace(/[\t\r\n]+/g, ' ');
+    const lines = list.map(e => {
+      const src = clean(e.source), ex = clean(e.expr);
+      const i = src.toLowerCase().indexOf(ex.toLowerCase());
+      const front = i >= 0 ? src.slice(0, i) + '{{c1::' + src.slice(i, i + ex.length) + '}}' + src.slice(i + ex.length) : `{{c1::${ex}}}${src ? ' — ' + src : ''}`;
+      return front + '\t' + clean(e.meaning) + (e.mine ? ' ｜ ' + clean(e.mine) : '');
+    });
+    download(`anki-${today()}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+    if (confirm(`已导出 ${list.length} 条。在 Anki 中选择「导入」，笔记类型选「填空题 (Cloze)」，分隔符选 Tab。\n\n是否把这些表达标记为"已加入 Anki"？`)) { const now = Date.now(); list.forEach(e => { e.anki = true; e._ts = now; }); save(); }
+  }
+  else return false;
+  render(); return true;
+}
+
+/* ========== 云同步（GitHub 私有 Gist） ========== */
+function loadSyncCfg() {
+  try { return Object.assign({ token: '', gistId: '', lastSync: 0 }, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); }
+  catch (e) { return { token: '', gistId: '', lastSync: 0 }; }
+}
+let syncCfg = loadSyncCfg();
+const syncUI = { status: syncCfg.token ? 'idle' : 'off', msg: '' };
+let syncTimer = null, syncInFlight = false;
+
+function saveSyncCfg() {
+  try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (e) { /* ignore */ }
+}
+
+function mergeStates(local, remote) {
+  if (!remote || !remote.version) return local;
+  const d = defaultState();
+  const L = { ...d, ...local, deleted: { ...(local.deleted || {}) } };
+  const R = { ...d, ...remote, deleted: { ...(remote.deleted || {}) } };
+  const lTs = L.updatedAt || 0, rTs = R.updatedAt || 0;
+
+  // 合并删除记录（保留 90 天内的）
+  const cutoff = Date.now() - 90 * 864e5;
+  const deleted = {};
+  for (const id of new Set([...Object.keys(L.deleted), ...Object.keys(R.deleted)])) {
+    const ts = Math.max(L.deleted[id] || 0, R.deleted[id] || 0);
+    if (ts > cutoff) deleted[id] = ts;
+  }
+
+  // 按 key 合并对象（days / weeks）
+  const mergeMap = (a, b) => {
+    const out = {};
+    for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+      if (!a[k]) out[k] = b[k];
+      else if (!b[k]) out[k] = a[k];
+      else out[k] = ((b[k]._ts || rTs) > (a[k]._ts || lTs)) ? b[k] : a[k];
+    }
+    return out;
+  };
+
+  // 按 id 合并列表（metrics / expressions）
+  const mergeList = (a, b) => {
+    const map = new Map();
+    for (const item of (a || [])) if (item && item.id) map.set(item.id, item);
+    for (const item of (b || [])) {
+      if (!item || !item.id) continue;
+      const cur = map.get(item.id);
+      if (!cur || (item._ts || rTs) > (cur._ts || lTs)) map.set(item.id, item);
+    }
+    return [...map.values()].filter(item => {
+      const delTs = deleted[item.id];
+      return !delTs || (item._ts || 0) > delTs;
+    });
+  };
+
+  const expressions = mergeList(L.expressions, R.expressions).sort((a, b) => (b._ts || 0) - (a._ts || 0));
+  const metrics = mergeList(L.metrics, R.metrics).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+  const milestones = {};
+  for (const k of new Set([...Object.keys(L.milestones || {}), ...Object.keys(R.milestones || {})])) {
+    milestones[k] = !!(L.milestones[k] || R.milestones[k]);
+  }
+
+  return {
+    version: 1,
+    updatedAt: Math.max(lTs, rTs),
+    settings: rTs > lTs ? { ...L.settings, ...R.settings } : { ...R.settings, ...L.settings },
+    days: mergeMap(L.days, R.days),
+    weeks: mergeMap(L.weeks, R.weeks),
+    metrics,
+    expressions,
+    milestones,
+    deleted,
+  };
+}
+
+async function gistApi(path, opts = {}) {
+  const res = await fetch('https://api.github.com' + path, {
+    ...opts,
+    headers: {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': 'Bearer ' + syncCfg.token,
+      ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { const j = await res.json(); if (j && j.message) msg = j.message; } catch (e) { /* ignore */ }
+    if (res.status === 401) msg = 'Token 无效或已过期';
+    else if (res.status === 404) msg = '找不到对应的 Gist（可清空 Gist ID 重新自动查找）';
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+async function findOrCreateGist() {
+  if (syncCfg.gistId) {
+    try { return await gistApi('/gists/' + encodeURIComponent(syncCfg.gistId)); }
+    catch (e) { if (!e.message.includes('找不到')) throw e; syncCfg.gistId = ''; }
+  }
+  const list = await gistApi('/gists?per_page=100');
+  const found = list.find(g => g.files && g.files[GIST_FILE]);
+  if (found) {
+    syncCfg.gistId = found.id;
+    saveSyncCfg();
+    return await gistApi('/gists/' + encodeURIComponent(found.id));
+  }
+  const created = await gistApi('/gists', {
+    method: 'POST',
+    body: JSON.stringify({
+      description: 'English Plan 云同步数据（自动生成，请勿手动修改）',
+      public: false,
+      files: { [GIST_FILE]: { content: JSON.stringify(state, null, 2) } },
+    }),
+  });
+  syncCfg.gistId = created.id;
+  saveSyncCfg();
+  return created;
+}
+
+function updateSyncUI() {
+  const pill = typeof document !== 'undefined' && document.getElementById('sync-pill');
+  if (!pill) return;
+  pill.className = 'sync-pill ' + (syncUI.status === 'ok' ? 'ok' : syncUI.status === 'syncing' ? 'syncing' : syncUI.status === 'err' ? 'err' : '');
+  const txt = pill.querySelector('.stxt');
+  if (!syncCfg.token) txt.textContent = '未开启云同步';
+  else if (syncUI.status === 'syncing') txt.textContent = '同步中…';
+  else if (syncUI.status === 'err') txt.textContent = '同步失败（点重试）';
+  else if (syncCfg.lastSync) {
+    const dt = new Date(syncCfg.lastSync);
+    txt.textContent = `已同步 ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+  } else txt.textContent = '已连接 Gist';
+}
+
+async function syncNow({ silent = false, push = true } = {}) {
+  if (!syncCfg.token) {
+    if (!silent) { location.hash = '#settings'; toast('请先在设置中填写 GitHub Token'); }
+    return;
+  }
+  if (syncInFlight) return;
+  syncInFlight = true;
+  syncUI.status = 'syncing'; syncUI.msg = '';
+  updateSyncUI();
+  try {
+    const gist = await findOrCreateGist();
+    const file = gist.files && gist.files[GIST_FILE];
+    let remote = null;
+    if (file && file.content) {
+      try { remote = JSON.parse(file.content); } catch (e) { /* ignore malformed */ }
+    }
+    const before = JSON.stringify(state);
+    const merged = remote ? mergeStates(state, remote) : state;
+    const remoteStr = remote ? JSON.stringify(remote) : '';
+    const mergedStr = JSON.stringify(merged);
+    if (mergedStr !== before) {
+      state = merged;
+      saveLocal();
+    }
+    if (push && mergedStr !== remoteStr) {
+      await gistApi('/gists/' + encodeURIComponent(syncCfg.gistId), {
+        method: 'PATCH',
+        body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(state, null, 2) } } }),
+      });
+    }
+    syncCfg.lastSync = Date.now();
+    saveSyncCfg();
+    syncUI.status = 'ok'; syncUI.msg = '';
+    if (!silent) toast('同步完成');
+    if (mergedStr !== before || current() === 'settings') render();
+  } catch (e) {
+    syncUI.status = 'err'; syncUI.msg = e.message;
+    if (!silent) toast('同步失败：' + e.message);
+    if (current() === 'settings') render();
+  } finally {
+    syncInFlight = false;
+    updateSyncUI();
+  }
+}
+
+function scheduleSync() {
+  if (!syncCfg.token) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow({ silent: true, push: true }), 2000);
+}
+
+/* ========== 视图：设置 ========== */
+let showToken = false;
+function viewSettings() {
+  const a = state.settings.accent;
+  const connected = !!syncCfg.token;
+  const lastText = syncCfg.lastSync ? new Date(syncCfg.lastSync).toLocaleString() : '尚未同步';
+  return `<h1>设置</h1>
+  <div class="card"><h2>计划</h2>
+    <label class="field"><span>开始日期（建议选周一）</span><input type="date" id="s-start" value="${state.settings.startDate}"></label>
+    <label class="field"><span>发音方向</span><select id="s-accent"><option value="">还没决定</option><option value="us" ${a === 'us' ? 'selected' : ''}>美音 · Rachel's English</option><option value="uk" ${a === 'uk' ? 'selected' : ''}>英音 · BBC Learning English</option></select></label></div>
+  <div class="card"><h2>云同步（GitHub 私有 Gist）</h2>
+    ${connected
+      ? `<div class="chips"><span class="chip ${syncUI.status === 'err' ? 'gray' : 'ok'}">${syncUI.status === 'syncing' ? '同步中…' : syncUI.status === 'err' ? '同步失败' : '已连接'}</span>
+          <span class="chip gray">上次同步：${lastText}</span></div>
+          ${syncUI.msg ? `<div class="banner">错误：${esc(syncUI.msg)}</div>` : ''}`
+      : `<p class="muted">把打卡、指标和表达本自动同步到你的 <b>GitHub 私有 Gist</b>，在电脑、安卓手机和 iPad 上实时共享。Token 只保存在当前设备浏览器里。</p>
+         <ol class="sync-steps">
+           <li>打开 <a href="https://github.com/settings/tokens/new?description=English%20Plan%20Sync&scopes=gist" target="_blank" rel="noopener">GitHub 新建 Token 页面</a>（已自动勾选 <code>gist</code> 权限）</li>
+           <li>有效期选 <b>No expiration</b>（或 1 年），点 <b>Generate token</b> 并复制</li>
+           <li>粘贴到下方并点「连接并同步」；换新设备时只需再粘一次 Token，会自动找到云端数据</li>
+         </ol>`}
+    <label class="field"><span>GitHub Token（仅需 gist 权限）</span>
+      <div class="token-row"><input type="${showToken ? 'text' : 'password'}" id="g-token" value="${esc(syncCfg.token)}" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+      <button type="button" class="btn sm" data-act="toggletok">${showToken ? '隐藏' : '显示'}</button></div></label>
+    <label class="field"><span>Gist ID（留空会自动查找或创建私有 Gist）</span>
+      <input type="text" id="g-id" value="${esc(syncCfg.gistId)}" placeholder="自动填充"></label>
+    <div class="row">
+      <button class="btn primary" data-act="gconnect">${connected ? '立即同步' : '连接并同步'}</button>
+      ${syncCfg.gistId ? `<a class="btn" href="https://gist.github.com/${encodeURIComponent(syncCfg.gistId)}" target="_blank" rel="noopener">查看 Gist</a>` : ''}
+      ${connected ? `<button class="btn danger" data-act="gdisconnect">断开连接</button>` : ''}
+    </div></div>
+  <div class="card"><h2>本地备份</h2>
+    <p class="muted">最后修改：${state.updatedAt ? new Date(state.updatedAt).toLocaleString() : '暂无记录'}</p>
+    <div class="row"><button class="btn" data-act="export">导出备份（JSON）</button>
+    <button class="btn" data-act="import">导入备份</button><input type="file" id="s-file" accept=".json,application/json" hidden>
+    <button class="btn danger" data-act="reset">清空所有数据</button></div></div>`;
+}
+function afterSettings() {
+  const st = $('#s-start'), ac = $('#s-accent'), f = $('#s-file');
+  st.onchange = () => { if (!st.value) return; state.settings.startDate = st.value; curDate = null; curWeek = null; save(); toast('开始日期已更新'); };
+  ac.onchange = () => { state.settings.accent = ac.value; save(); toast('已保存'); };
+  f.onchange = () => {
+    const file = f.files[0]; if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const s = JSON.parse(rd.result); if (!s || !s.version || !s.settings) throw new Error('格式不正确');
+        if (!confirm('导入会覆盖当前所有数据，确定吗？')) return;
+        localStorage.setItem(KEY, JSON.stringify(s)); state = loadState(); curDate = null; curWeek = null; save(); toast('导入成功'); render();
+      } catch (e) { toast('导入失败：' + e.message); }
+    };
+    rd.readAsText(file);
+  };
+}
+function onSettings(act) {
+  if (act === 'export') download(`english-plan-backup-${today()}.json`, JSON.stringify(state, null, 2), 'application/json');
+  else if (act === 'import') $('#s-file').click();
+  else if (act === 'toggletok') { showToken = !showToken; render(); }
+  else if (act === 'gconnect') {
+    const token = $('#g-token').value.trim(), gistId = $('#g-id').value.trim();
+    if (!token) return toast('请先粘贴 GitHub Token'), true;
+    syncCfg.token = token; syncCfg.gistId = gistId;
+    saveSyncCfg();
+    syncNow({ silent: false, push: true });
+  }
+  else if (act === 'gdisconnect') {
+    if (!confirm('断开同步只会清除本设备的 Token，不会删除云端和本地数据。确定吗？')) return true;
+    syncCfg = { token: '', gistId: '', lastSync: 0 }; saveSyncCfg();
+    syncUI.status = 'off'; syncUI.msg = ''; updateSyncUI(); render(); toast('已断开');
+  }
+  else if (act === 'reset') { if (confirm('确定清空所有数据？此操作不可恢复。建议先导出备份。') && confirm('再确认一次：清空所有打卡、指标和表达？')) { state = defaultState(); save(); curDate = null; curWeek = null; render(); toast('已清空'); } }
+  else return false;
+  return true;
+}
+
+/* ========== 路由 ========== */
+const VIEWS = {
+  today: { render: viewToday, on: onToday },
+  plan: { render: viewPlan, on: onPlan },
+  checkin: { render: viewCheckin, on: onCheckin },
+  metrics: { render: viewMetrics, on: onMetrics },
+  expr: { render: viewExpr, on: onExpr, after: afterExpr },
+  settings: { render: viewSettings, on: onSettings, after: afterSettings },
+};
+function current() { const v = location.hash.slice(1); return VIEWS[v] ? v : 'today'; }
+function render() {
+  const v = current(), V = VIEWS[v], y = window.scrollY;
+  $('#main').innerHTML = V.render();
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === v));
+  if (V.after) V.after();
+  updateSyncUI();
+  window.scrollTo(0, y);
+}
+
+if (typeof document !== 'undefined' && document.getElementById('main')) {
+  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  $('#main').addEventListener('click', e => {
+    const el = e.target.closest('[data-act]'); if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'copyprompt') { e.stopPropagation(); copyText(PROMPTS[el.dataset.k].text); return; }
+    if (el.tagName === 'A') return;
+    VIEWS[current()].on(act, el);
+  });
+  $('#main').addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.field) { const r = getDay(curDate, true); r[el.dataset.field] = el.dataset.field === 'ext' ? Number(el.value) || 0 : el.value; r._ts = Date.now(); save(); }
+    else if (el.dataset.wfield) { const w = state.weeks[curWeek] = state.weeks[curWeek] || {}; w[el.dataset.wfield] = el.value; w._ts = Date.now(); save(); }
+  });
+  const pill = document.getElementById('sync-pill');
+  if (pill) pill.addEventListener('click', () => syncNow({ silent: false, push: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && syncCfg.token && Date.now() - syncCfg.lastSync > 30000) {
+      syncNow({ silent: true, push: true });
+    }
+  });
+  render();
+  if (syncCfg.token) syncNow({ silent: true, push: true });
+}
