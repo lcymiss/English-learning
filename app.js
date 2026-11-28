@@ -407,8 +407,8 @@ function viewExpr() {
   const ed = exprUI.edit ? state.expressions.find(e => e.id === exprUI.edit) || {} : {};
   const pending = state.expressions.filter(e => !e.anki).length;
   return `<h1>表达本</h1>
-  <div class="card"><div class="row"><input type="text" class="grow" style="width:auto" id="e-q" placeholder="搜索表达、含义、例句…" value="${esc(exprUI.q)}">
-    <select id="e-filter" style="width:auto"><option value="all">全部</option><option value="noanki">未加入 Anki</option><option value="unused">还没用过</option></select>
+  <div class="card"><div class="row"><input type="text" class="grow" style="width:auto;min-width:140px" id="e-q" placeholder="搜索表达、含义、例句…" value="${esc(exprUI.q)}">
+    <select id="e-filter" style="width:auto"><option value="all" ${exprUI.filter === 'all' ? 'selected' : ''}>全部</option><option value="noanki" ${exprUI.filter === 'noanki' ? 'selected' : ''}>未加入 Anki</option><option value="unused" ${exprUI.filter === 'unused' ? 'selected' : ''}>还没用过</option></select>
     <button class="btn primary" data-act="eform">${exprUI.form ? '收起' : '＋ 新增'}</button></div>
     <div class="row" style="margin-top:10px"><span class="muted grow">共 ${state.expressions.length} 条，${pending} 条未加入 Anki</span>
     <button class="btn sm" data-act="eanki" ${pending ? '' : 'disabled'}>导出未加入的到 Anki</button></div></div>
@@ -770,17 +770,19 @@ function goTo(view) {
 function render(opts) {
   const v = current(), V = VIEWS[v], y = window.scrollY;
   activeView = v;
+  if (opts && opts.scrollTop) window.scrollTo(0, 0);
   const main = $('#main');
   main.innerHTML = V.render();
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === v));
+  if (V.after) V.after();
+  updateSyncUI();
   if (opts && opts.animate) {
     main.classList.remove('view-enter');
     void main.offsetWidth;
     main.classList.add('view-enter');
+  } else if (!(opts && opts.scrollTop)) {
+    window.scrollTo(0, y);
   }
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === v));
-  if (V.after) V.after();
-  updateSyncUI();
-  window.scrollTo(0, opts && opts.scrollTop ? 0 : y);
 }
 
 /* ========== 点击涟漪反馈 ========== */
