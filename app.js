@@ -253,11 +253,11 @@ function viewPlan() {
       <div class="phase-name">第${'一二三四'[i]}阶段：${P.name} ${i === cur ? '<span class="chip">进行中</span>' : ''}</div>
       <div class="muted">${r.start} ~ ${r.end || '长期'} · ${P.level} · 里程碑 <span class="ms-count">${msDone}/${P.milestones.length}</span></div></div>
       <span class="phase-arrow" aria-hidden="true">⌄</span></button>
-      <div class="phase-drawer"><div class="phase-inner"><div class="phase-body"><p><b>目标：</b>${P.goal}</p><h3>材料</h3><ul class="clean">${P.materials.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      <div class="phase-drawer" style="height:${isOpen ? 'auto' : '0px'}"><div class="phase-body"><p><b>目标：</b>${P.goal}</p><h3>材料</h3><ul class="clean">${P.materials.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
       ${P.tpl.A_pron ? `<h3>第 1–4 周发音专项</h3><div class="table-wrap"><table>${PRON.map((p, k) => `<tr><td style="white-space:nowrap">第 ${k + 1} 周</td><td><b>${p.title}</b><br><span class="muted">${esc(p.focus)}</span></td></tr>`).join('')}</table></div>
         <h3>A 日（第 1–4 周）</h3>${routineTable(P.tpl.A_pron, ctx)}<h3>A 日（第 5 周起）</h3>` : '<h3>A 日</h3>'}
       ${routineTable(P.tpl.A, ctx)}<h3>B 日</h3>${routineTable(P.tpl.B, ctx)}
-      <h3>周日</h3><p class="muted">${P.sundayNote}</p><h3>验收里程碑</h3>${ms}</div></div></div></div>`;
+      <h3>周日</h3><p class="muted">${P.sundayNote}</p><h3>验收里程碑</h3>${ms}</div></div></div>`;
   });
   h += `<div class="card"><h2>真人口语渠道（第 3 个月起）</h2><div class="table-wrap"><table><tr><th>渠道</th><th>费用</th><th>说明</th></tr>
     ${CHANNELS.map(c => `<tr><td><b>${c.name}</b></td><td style="white-space:nowrap">${c.cost}</td><td class="muted">${c.note}</td></tr>`).join('')}</table></div></div>
@@ -266,6 +266,41 @@ function viewPlan() {
     <button class="btn sm" data-act="copyprompt" data-k="${k}">复制</button></div><div class="prompt-box">${esc(p.text)}</div>`).join('')}</div>`;
   return h;
 }
+function animateDrawer(box, open) {
+  const drawer = box.querySelector('.phase-drawer'), body = box.querySelector('.phase-body');
+  if (!drawer || !body) return;
+  if (drawer._anim) { drawer._anim.cancel(); drawer._anim = null; }
+  if (body._anim) { body._anim.cancel(); body._anim = null; }
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || !drawer.animate) {
+    drawer.style.height = open ? 'auto' : '0px';
+    return;
+  }
+  // 单次测量目标高度，动画期间内部表格隔离重排，由 GPU 合成位移与透明度以跑满 120Hz
+  const startH = drawer.getBoundingClientRect().height;
+  const endH = open ? body.offsetHeight : 0;
+  drawer.style.willChange = 'height';
+  body.style.willChange = 'transform, opacity';
+  drawer.style.height = startH + 'px';
+  const dAnim = drawer.animate(
+    [{ height: startH + 'px' }, { height: endH + 'px' }],
+    { duration: open ? 320 : 250, easing: open ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
+  );
+  const bAnim = body.animate(
+    open
+      ? [{ opacity: 0, transform: 'translate3d(0, -10px, 0)' }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }]
+      : [{ opacity: 1, transform: 'translate3d(0, 0, 0)' }, { opacity: 0, transform: 'translate3d(0, -8px, 0)' }],
+    { duration: open ? 260 : 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+  );
+  drawer._anim = dAnim; body._anim = bAnim;
+  dAnim.onfinish = () => {
+    drawer.style.height = open ? 'auto' : '0px';
+    drawer.style.willChange = '';
+    body.style.willChange = '';
+    dAnim.cancel(); bAnim.cancel();
+    drawer._anim = null; body._anim = null;
+  };
+}
 function onPlan(act, el) {
   if (act === 'phase') {
     const box = el.closest('.phase');
@@ -273,6 +308,7 @@ function onPlan(act, el) {
       const next = !box.classList.contains('open');
       box.classList.toggle('open', next);
       el.setAttribute('aria-expanded', String(next));
+      animateDrawer(box, next);
     }
     return true;
   }
