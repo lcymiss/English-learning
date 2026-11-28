@@ -229,18 +229,24 @@ function onToday(act, el) {
 }
 
 /* ========== 视图：计划 ========== */
-function routineTable(items, ctx) {
-  return `<div class="table-wrap"><table>${items.map(it => `<tr><td class="time" style="white-space:nowrap">${it.t}</td><td><b>${esc(it.title)}</b><br><span class="muted">${esc(fill(it.desc, ctx))}</span></td></tr>`).join('')}</table></div>`;
+function routineList(items, ctx) {
+  return `<div class="step-list">${items.map(it => `<div class="step-item"><div class="step-head"><span class="time">${it.t}</span><b>${esc(it.title)}</b></div><div class="step-desc">${esc(fill(it.desc, ctx))}</div></div>`).join('')}</div>`;
 }
 function viewPlan() {
   const cur = phaseIdx(today());
   let h = `<h1>总计划</h1>
-  <div class="card"><h2>目标与现实预期</h2><div class="table-wrap"><table><tr><th>技能</th><th>目标</th><th>预期</th><th>验收</th></tr>
-  ${GOALS.map(g => `<tr><td><b>${g.skill}</b></td><td>${g.goal}</td><td style="white-space:nowrap">${g.expect}</td><td class="muted">${g.check}</td></tr>`).join('')}</table></div>
-  <p class="muted">"接近母语"是长期方向，不是 18 个月的验收标准。</p></div>
-  <div class="card"><h2>每周结构</h2><div class="table-wrap"><table>
-  <tr><td><b>周一 / 三 / 五</b></td><td>A 日：听说</td></tr><tr><td><b>周二 / 四 / 六</b></td><td>B 日：读写</td></tr>
-  <tr><td><b>周日</b></td><td>综合日（长播客 / 真人口语 / 周复盘）</td></tr></table></div>
+  <div class="card"><h2>目标与现实预期</h2>
+  <div class="goal-grid">${GOALS.map(g => `<div class="goal-item">
+    <div class="goal-top"><span class="goal-skill">${g.skill}</span><span class="chip">${g.expect}</span></div>
+    <div class="goal-main">${g.goal}</div>
+    <div class="goal-check">验收：${g.check}</div></div>`).join('')}</div>
+  <p class="muted" style="margin:10px 0 0">“接近母语”是长期方向，不是 18 个月的验收标准。</p></div>
+  <div class="card"><h2>每周结构</h2>
+  <div class="info-list">
+    <div class="info-item"><div class="info-top"><b>周一 / 三 / 五</b><span class="chip">A 日 · 听说</span></div></div>
+    <div class="info-item"><div class="info-top"><b>周二 / 四 / 六</b><span class="chip">B 日 · 读写</span></div></div>
+    <div class="info-item"><div class="info-top"><b>周日</b><span class="chip gray">综合日（长播客 / 真人口语 / 复盘）</span></div></div>
+  </div>
   <h3>通用规则</h3><ul class="clean">${RULES.map(r => `<li>${r}</li>`).join('')}</ul></div>
   <h2 style="margin-top:20px">阶段详情</h2>`;
   PHASES.forEach((P, i) => {
@@ -254,15 +260,16 @@ function viewPlan() {
       <div class="muted">${r.start} ~ ${r.end || '长期'} · ${P.level} · 里程碑 <span class="ms-count">${msDone}/${P.milestones.length}</span></div></div>
       <span class="phase-arrow" aria-hidden="true">⌄</span></button>
       <div class="phase-drawer" style="height:${isOpen ? 'auto' : '0px'}"><div class="phase-body"><p><b>目标：</b>${P.goal}</p><h3>材料</h3><ul class="clean">${P.materials.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
-      ${P.tpl.A_pron ? `<h3>第 1–4 周发音专项</h3><div class="table-wrap"><table>${PRON.map((p, k) => `<tr><td style="white-space:nowrap">第 ${k + 1} 周</td><td><b>${p.title}</b><br><span class="muted">${esc(p.focus)}</span></td></tr>`).join('')}</table></div>
-        <h3>A 日（第 1–4 周）</h3>${routineTable(P.tpl.A_pron, ctx)}<h3>A 日（第 5 周起）</h3>` : '<h3>A 日</h3>'}
-      ${routineTable(P.tpl.A, ctx)}<h3>B 日</h3>${routineTable(P.tpl.B, ctx)}
+      ${P.tpl.A_pron ? `<h3>第 1–4 周发音专项</h3><div class="step-list">${PRON.map((p, k) => `<div class="step-item"><div class="step-head"><span class="time">第 ${k + 1} 周</span><b>${p.title}</b></div><div class="step-desc">${esc(p.focus)}</div></div>`).join('')}</div>
+        <h3>A 日（第 1–4 周）</h3>${routineList(P.tpl.A_pron, ctx)}<h3>A 日（第 5 周起）</h3>` : '<h3>A 日</h3>'}
+      ${routineList(P.tpl.A, ctx)}<h3>B 日</h3>${routineList(P.tpl.B, ctx)}
       <h3>周日</h3><p class="muted">${P.sundayNote}</p><h3>验收里程碑</h3>${ms}</div></div></div>`;
   });
-  h += `<div class="card"><h2>真人口语渠道（第 3 个月起）</h2><div class="table-wrap"><table><tr><th>渠道</th><th>费用</th><th>说明</th></tr>
-    ${CHANNELS.map(c => `<tr><td><b>${c.name}</b></td><td style="white-space:nowrap">${c.cost}</td><td class="muted">${c.note}</td></tr>`).join('')}</table></div></div>
-  <div class="card"><h2>费用说明</h2><div class="table-wrap"><table>${COSTS.map(c => `<tr><td><b>${c.item}</b></td><td class="muted">${c.note}</td></tr>`).join('')}</table></div></div>
-  <div class="card"><h2>AI 提示词</h2>${Object.entries(PROMPTS).map(([k, p]) => `<div class="row" style="margin-top:10px"><b class="grow">${p.name}</b>
+  h += `<div class="card"><h2>真人口语渠道（第 3 个月起）</h2><div class="info-list">
+    ${CHANNELS.map(c => `<div class="info-item"><div class="info-top"><b>${c.name}</b><span class="chip gray">${c.cost}</span></div><div class="info-note">${c.note}</div></div>`).join('')}</div></div>
+  <div class="card"><h2>费用说明</h2><div class="info-list">
+    ${COSTS.map(c => `<div class="info-item"><div class="info-top"><b>${c.item}</b></div><div class="info-note">${c.note}</div></div>`).join('')}</div></div>
+  <div class="card"><h2>AI 提示词</h2>${Object.entries(PROMPTS).map(([k, p]) => `<div class="row" style="margin-top:12px"><b class="grow">${p.name}</b>
     <button class="btn sm" data-act="copyprompt" data-k="${k}">复制</button></div><div class="prompt-box">${esc(p.text)}</div>`).join('')}</div>`;
   return h;
 }

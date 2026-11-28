@@ -129,7 +129,8 @@ git -C "web" push origin main
 - **消除「表达」页切换抖动**（`c7e9910`）：桌面端固定滚动条槽位，修正 `render()` 滚动与进场动画顺序，消除 `<select>` 二次重排。
 - **全面屏安全区适配**（`0e5c0f7`）：统一 `manifest.json` `theme_color` 为 `#f5f1ea`，适配 `100dvh` 与 `env(safe-area-inset-*)`。
 - **计划页抽屉动画与 120Hz 高刷优化**（`8bb0d7f`、`8515ab0`、`72664fe`）：将 `<details>` 重构为 Web Animations API 抽屉手风琴，加入 `contain` 隔离与 GPU 合成以适配 vivo X200 Ultra 120Hz 屏幕；修复 `.toggle-row` 勾选圆圈左侧被裁切问题。
-- **建立 Agent 级项目日志与交接文档**：创建并升级 `04_项目日志.md` 与 `web/PROJECT_LOG.md` 并同步至 GitHub。
+- **建立 Agent 级项目日志与交接文档**（`8f921df`）：创建并升级 `04_项目日志.md` 与 `web/PROJECT_LOG.md` 并同步至 GitHub。
+- **计划页移动端排版重构**：移除「计划」页内导致手机竖向挤字的多列 `<table>`（目标预期、每周结构、发音专项、A/B 日步骤、真人口语渠道、费用说明），全面改为全宽卡片与上下行时间线（`.goal-grid` / `.step-list` / `.info-list`），同时进一步降低了 120Hz 抽屉展开的布局开销。
 
 ### 2026-11-28
 - **学习计划制定（v1 → v2）**：明确用户画像与 18 个月现实预期；制定 A/B 日整块 1 小时深潜闭环、4 周发音专项、计划外 Anki 与泛听、第 3 个月起真人口语；输出 `01_英语学习总计划.md`、`02_进度追踪表.md`、`03_表达积累本.md`、`weeks/第01周_2026-11-30.md`。

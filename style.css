@@ -178,6 +178,27 @@ label.field > span { display: block; font-size: 13px; color: var(--muted); margi
 .hc.l1 { background: var(--h1); } .hc.l2 { background: var(--h2); } .hc.l3 { background: var(--h3); } .hc.l4 { background: var(--h4); }
 .hc.future { opacity: .4; cursor: default; }
 
+/* ---------- 计划页移动友好卡片与时间线 ---------- */
+.goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .goal-grid { grid-template-columns: 1fr; } }
+.goal-item { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.goal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.goal-skill { font: 600 16px/1.3 var(--serif); color: var(--text); }
+.goal-main { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+.goal-check { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+.step-list { display: flex; flex-direction: column; gap: 8px; }
+.step-item { padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.step-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.step-desc { margin-top: 3px; font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
+.info-list { display: flex; flex-direction: column; }
+.info-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.info-item:first-child { padding-top: 2px; }
+.info-item:last-child { border-bottom: 0; padding-bottom: 2px; }
+.info-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.info-note { margin-top: 3px; font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
 /* ---------- 表格 ---------- */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
