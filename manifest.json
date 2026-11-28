@@ -2,9 +2,12 @@
   "name": "English Plan · 英语进阶计划",
   "short_name": "English Plan",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "background_color": "#f5f1ea",
-  "theme_color": "#c2643e",
+  "theme_color": "#f5f1ea",
   "icons": [
     {
       "src": "icon.svg",
