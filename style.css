@@ -279,12 +279,22 @@ ul.clean li::marker { color: var(--accent); }
   100% { transform: scale(1); opacity: 0; }
 }
 .view-enter { animation: viewIn .22s cubic-bezier(.22, 1, .36, 1); will-change: transform, opacity; }
+.view-enter-left { animation: viewFromLeft .24s cubic-bezier(.22, 1, .36, 1); will-change: transform, opacity; }
+.view-enter-right { animation: viewFromRight .24s cubic-bezier(.22, 1, .36, 1); will-change: transform, opacity; }
 @keyframes viewIn {
   from { opacity: 0; transform: translate3d(0, 6px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
+@keyframes viewFromRight {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes viewFromLeft {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ripple-wave, .view-enter, .progress > div::after, .check.pop { animation: none !important; }
+  .ripple-wave, .view-enter, .view-enter-left, .view-enter-right, .progress > div::after, .check.pop { animation: none !important; }
   .progress > div, .phase-drawer, .phase-body, .phase-arrow { transition: none !important; }
 }
 

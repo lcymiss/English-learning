@@ -794,8 +794,10 @@ const VIEWS = {
   expr: { render: viewExpr, on: onExpr, after: afterExpr },
   settings: { render: viewSettings, on: onSettings, after: afterSettings },
 };
+const TAB_ORDER = ['today', 'plan', 'checkin', 'metrics', 'expr', 'settings'];
 let activeView = 'today';
 let hasHomeUnder = false;
+let pendingAnimDir = null;
 
 function current() {
   if (typeof location !== 'undefined') {
@@ -805,13 +807,14 @@ function current() {
   return activeView || 'today';
 }
 
-function goTo(view) {
+function goTo(view, animDir) {
   if (!VIEWS[view]) view = 'today';
   const cur = current();
   if (view === cur) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (view === 'today') {
     if (hasHomeUnder) {
       // 弹出顶层页面回到首页，使历史栈深度保持为 1（在首页再按返回即可退出 APP）
+      pendingAnimDir = animDir || null;
       history.back();
       return;
     }
@@ -827,7 +830,7 @@ function goTo(view) {
     hasHomeUnder = true;
     activeView = view;
   }
-  render({ animate: true, scrollTop: true });
+  render({ animate: animDir || true, scrollTop: true });
 }
 
 function render(opts) {
@@ -840,9 +843,10 @@ function render(opts) {
   if (V.after) V.after();
   updateSyncUI();
   if (opts && opts.animate) {
-    main.classList.remove('view-enter');
+    const cls = opts.animate === 'left' ? 'view-enter-left' : opts.animate === 'right' ? 'view-enter-right' : 'view-enter';
+    main.classList.remove('view-enter', 'view-enter-left', 'view-enter-right');
     void main.offsetWidth;
-    main.classList.add('view-enter');
+    main.classList.add(cls);
   } else if (!(opts && opts.scrollTop)) {
     window.scrollTo(0, y);
   }
@@ -884,8 +888,42 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
     const v = current();
     hasHomeUnder = (v !== 'today');
     activeView = v;
-    render({ animate: true, scrollTop: true });
+    const dir = pendingAnimDir;
+    pendingAnimDir = null;
+    render({ animate: dir || true, scrollTop: true });
   });
+
+  // 手机端左右滑动切换页面（避开屏幕边缘系统返回手势与横向滚动区域）
+  let sw = null;
+  function inHScroll(el) {
+    while (el && el !== document.body) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
+      if (el.scrollWidth > el.clientWidth + 4) {
+        const ov = getComputedStyle(el).overflowX;
+        if (ov === 'auto' || ov === 'scroll') return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+  $('#main').addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { sw = null; return; }
+    const t = e.touches[0], edge = 28;
+    if (t.clientX < edge || t.clientX > window.innerWidth - edge || inHScroll(e.target)) { sw = null; return; }
+    sw = { x: t.clientX, y: t.clientY, t: Date.now() };
+  }, { passive: true });
+  $('#main').addEventListener('touchend', e => {
+    if (!sw || !e.changedTouches.length) return;
+    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t;
+    sw = null;
+    if (dt > 650 || Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const idx = TAB_ORDER.indexOf(current());
+    if (idx < 0) return;
+    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
+    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
+      goTo(TAB_ORDER[nextIdx], dx < 0 ? 'right' : 'left');
+    }
+  }, { passive: true });
 
   // 拦截底部/侧边导航点击
   $('#nav').addEventListener('click', e => {
