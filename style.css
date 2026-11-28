@@ -142,16 +142,16 @@ label.field > span { display: block; font-size: 13px; color: var(--muted); margi
 .check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--muted) 60%, transparent);
   flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700;
   transition: background .25s ease, border-color .25s ease, transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-.task.done .check, .check.on { background: var(--ok); border-color: var(--ok); transform: scale(1.06); }
-.check.pop { animation: checkPop .38s cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes checkPop { 0% { transform: scale(.7); } 60% { transform: scale(1.22); } 100% { transform: scale(1.06); } }
+.task.done .check, .check.on { background: var(--ok); border-color: var(--ok); transform: scale(1); }
+.check.pop { animation: checkPop .36s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes checkPop { 0% { transform: scale(.78); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
 .task-body { flex: 1; min-width: 0; }
 .task-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; letter-spacing: .02em; }
 .task-title { font-weight: 600; }
 .task p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .task .actions { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
-.toggle-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+.toggle-row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; margin: 0 -10px; border-radius: 10px; cursor: pointer; }
 
 /* ---------- 打卡 ---------- */
 .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
