@@ -185,14 +185,23 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
 tr:last-child td { border-bottom: 0; }
 th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; letter-spacing: .04em; }
 
-/* ---------- 计划 ---------- */
-details.phase { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; box-shadow: var(--shadow); overflow: hidden; }
-details.phase > summary { padding: 18px 20px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-details.phase > summary::-webkit-details-marker { display: none; }
-details.phase > summary::after { content: '⌄'; color: var(--muted); font-size: 18px; transition: transform .2s; }
-details.phase[open] > summary { border-bottom: 1px solid var(--line); }
-details.phase[open] > summary::after { transform: rotate(180deg); }
-.phase-body { padding: 4px 20px 20px; }
+/* ---------- 计划（抽屉下拉手风琴） ---------- */
+.phase { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.phase-head { width: 100%; border: 0; background: none; text-align: left; padding: 18px 20px; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  transition: background .2s ease; }
+.phase-head:hover { background: color-mix(in srgb, var(--accent-soft) 32%, transparent); }
+.phase-arrow { color: var(--muted); font-size: 19px; line-height: 1; flex-shrink: 0;
+  transition: transform .34s cubic-bezier(.22, 1, .36, 1), color .2s ease; }
+.phase.open .phase-arrow { transform: rotate(180deg); color: var(--accent); }
+.phase-drawer { display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows .38s cubic-bezier(.22, 1, .36, 1); }
+.phase.open .phase-drawer { grid-template-rows: 1fr; }
+.phase-inner { overflow: hidden; min-height: 0; }
+.phase-body { padding: 4px 20px 20px; border-top: 1px solid var(--line);
+  opacity: 0; transform: translateY(-8px);
+  transition: opacity .28s ease, transform .36s cubic-bezier(.22, 1, .36, 1); }
+.phase.open .phase-body { opacity: 1; transform: translateY(0); }
 .phase-name { font: 600 17px/1.4 var(--serif); }
 ul.clean { margin: 0; padding-left: 20px; }
 ul.clean li { margin-bottom: 5px; }
@@ -261,7 +270,7 @@ ul.clean li::marker { color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ripple-wave, .view-enter, .progress > div::after, .check.pop { animation: none !important; }
-  .progress > div { transition: width .15s linear; }
+  .progress > div, .phase-drawer, .phase-body, .phase-arrow { transition: none !important; }
 }
 
 

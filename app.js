@@ -248,14 +248,16 @@ function viewPlan() {
     const ms = P.milestones.map((m, j) => { const k = `${P.id}-${j}`, on = state.milestones[k];
       return `<div class="toggle-row" data-act="ms" data-k="${k}"><div class="check ${on ? 'on' : ''}">${on ? '✓' : ''}</div><span>${esc(m)}</span></div>`; }).join('');
     const msDone = P.milestones.filter((_, j) => state.milestones[`${P.id}-${j}`]).length;
-    h += `<details class="phase" ${i === Math.max(cur, 0) ? 'open' : ''}><summary><div>
+    const isOpen = i === Math.max(cur, 0);
+    h += `<div class="phase ${isOpen ? 'open' : ''}" data-pid="${P.id}"><button type="button" class="phase-head" data-act="phase" aria-expanded="${isOpen}"><div>
       <div class="phase-name">第${'一二三四'[i]}阶段：${P.name} ${i === cur ? '<span class="chip">进行中</span>' : ''}</div>
-      <div class="muted">${r.start} ~ ${r.end || '长期'} · ${P.level} · 里程碑 ${msDone}/${P.milestones.length}</div></div></summary>
-      <div class="phase-body"><p><b>目标：</b>${P.goal}</p><h3>材料</h3><ul class="clean">${P.materials.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      <div class="muted">${r.start} ~ ${r.end || '长期'} · ${P.level} · 里程碑 <span class="ms-count">${msDone}/${P.milestones.length}</span></div></div>
+      <span class="phase-arrow" aria-hidden="true">⌄</span></button>
+      <div class="phase-drawer"><div class="phase-inner"><div class="phase-body"><p><b>目标：</b>${P.goal}</p><h3>材料</h3><ul class="clean">${P.materials.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
       ${P.tpl.A_pron ? `<h3>第 1–4 周发音专项</h3><div class="table-wrap"><table>${PRON.map((p, k) => `<tr><td style="white-space:nowrap">第 ${k + 1} 周</td><td><b>${p.title}</b><br><span class="muted">${esc(p.focus)}</span></td></tr>`).join('')}</table></div>
         <h3>A 日（第 1–4 周）</h3>${routineTable(P.tpl.A_pron, ctx)}<h3>A 日（第 5 周起）</h3>` : '<h3>A 日</h3>'}
       ${routineTable(P.tpl.A, ctx)}<h3>B 日</h3>${routineTable(P.tpl.B, ctx)}
-      <h3>周日</h3><p class="muted">${P.sundayNote}</p><h3>验收里程碑</h3>${ms}</div></details>`;
+      <h3>周日</h3><p class="muted">${P.sundayNote}</p><h3>验收里程碑</h3>${ms}</div></div></div></div>`;
   });
   h += `<div class="card"><h2>真人口语渠道（第 3 个月起）</h2><div class="table-wrap"><table><tr><th>渠道</th><th>费用</th><th>说明</th></tr>
     ${CHANNELS.map(c => `<tr><td><b>${c.name}</b></td><td style="white-space:nowrap">${c.cost}</td><td class="muted">${c.note}</td></tr>`).join('')}</table></div></div>
@@ -265,7 +267,25 @@ function viewPlan() {
   return h;
 }
 function onPlan(act, el) {
-  if (act === 'ms') { const k = el.dataset.k; state.milestones[k] = !state.milestones[k]; save(); render(); return true; }
+  if (act === 'phase') {
+    const box = el.closest('.phase');
+    if (box) {
+      const next = !box.classList.contains('open');
+      box.classList.toggle('open', next);
+      el.setAttribute('aria-expanded', String(next));
+    }
+    return true;
+  }
+  if (act === 'ms') {
+    const k = el.dataset.k, next = !state.milestones[k];
+    state.milestones[k] = next; save();
+    const chk = el.querySelector('.check');
+    if (chk) { chk.classList.toggle('on', next); chk.textContent = next ? '✓' : ''; chk.classList.remove('pop'); void chk.offsetWidth; if (next) chk.classList.add('pop'); }
+    const box = el.closest('.phase'), pid = box && box.dataset.pid;
+    const P = PHASES.find(p => p.id === pid), cnt = box && box.querySelector('.ms-count');
+    if (P && cnt) cnt.textContent = `${P.milestones.filter((_, j) => state.milestones[`${P.id}-${j}`]).length}/${P.milestones.length}`;
+    return true;
+  }
   return false;
 }
 
@@ -786,7 +806,7 @@ function render(opts) {
 }
 
 /* ========== 点击涟漪反馈 ========== */
-const RIPPLE_SEL = '.btn, .icon-btn, .task, #nav a, .week-grid .cell, .flag, .toggle-row, .sync-pill, details.phase > summary';
+const RIPPLE_SEL = '.btn, .icon-btn, .task, #nav a, .week-grid .cell, .flag, .toggle-row, .sync-pill, .phase-head';
 function spawnRipple(e) {
   const target = e.target && e.target.closest && e.target.closest(RIPPLE_SEL);
   if (!target || target.disabled) return;
