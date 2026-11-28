@@ -1,49 +1,44 @@
 # English Learning 项目日志与 Agent 交接文档
 
-> **用途**：本文档既是每日项目变更日志，也是完整的 **Agent 交接说明书**。将本文件交给任意新的 AI Agent，即可完整理解项目背景、技术架构、已踩过的坑与交互约束，直接复现并继续迭代。
+> **用途**：本文档既是项目变更日志，也是通用的 **Agent 交接说明书**。不包含任何个人隐私信息；新 Agent 接手时，请先向使用者询问「第 1 节」留空的个性化信息，再结合本文档的技术架构与约束继续复现或迭代。
 
 ---
 
-## 1. 项目概览与用户画像
+## 1. 使用者信息（留空 · 请 Agent 向使用者询问后填写）
 
-- **目标**：帮助用户在 **15–18 个月**内，通过每天 **整块 1 小时**（+ 计划外每天 10 分钟 Anki + 每周 3 小时以上泛听）达成以下目标：
-  - **听力**：无字幕听完 1 小时母语播客（12–18 个月达标）
-  - **阅读**：快速读懂《经济学人》级长文（12–18 个月达标）
-  - **写作**：所思即所写，25 分钟流畅写出 400–500 词（约 18 个月）
-  - **口语**：与真人母语者流畅深聊 30 分钟，达 C1（18 个月；近母语为长期方向）
-- **用户起点**：雅思 6.5–7.0 / 托福 90+（约 B2+）
-- **兴趣领域**：商业/金融/时政（《经济学人》）、科技/职场、学术思辨
-- **学习方式**：自学 + AI（语音对话、三层写作精修），第 3 个月起加入隔周真人口语
-- **使用设备**：
-  - Windows 电脑
-  - **vivo X200 Ultra（OriginOS 5，2K 120Hz 屏幕）** —— 通过 Chrome「添加到主屏幕」以 PWA 方式使用
-  - iPad / 平板
-- **线上地址**：https://lcymiss.github.io/English-learning/
-- **GitHub 仓库**：https://github.com/lcymiss/English-learning（Public，`main` 分支根目录部署 GitHub Pages）
+- **当前英语基础**：`<待询问：如四六级 / 雅思 / 托福水平>`
+- **每日可投入时间与形式**：`<待询问：如整块 1 小时 / 碎片时间>`
+- **学习目标与期望周期**：`<待询问：听/说/读/写各自目标>`
+- **兴趣领域与应用场景**：`<待询问：日常 / 职场科技 / 商业金融 / 学术等>`
+- **输出练习偏好**：`<待询问：自学 + AI / 真人外教或语伴>`
+- **常用设备与系统**：`<待询问：电脑 / 安卓 / iOS / 平板>`
+- **计划开始日期**：`<待询问：YYYY-MM-DD>`
+- **线上部署地址**：`<待填写：https://<username>.github.io/<repo>/>`
+- **GitHub 仓库地址**：`<待填写：https://github.com/<username>/<repo>>`
 
 ---
 
 ## 2. 目录结构与文件职责
 
 ```text
-d:\Documents\Agent\Antigravity\English Learning\
-├── 01_英语学习总计划.md        # v2 总计划（权威内容源，与 web/data.js 保持同步）
+<workspace-root>/
+├── 01_英语学习总计划.md        # 总计划文档（内容源，与 web/data.js 保持同步）
 ├── 02_进度追踪表.md            # Markdown 版进度追踪与指标表
 ├── 03_表达积累本.md            # Markdown 版表达积累表
-├── 04_项目日志.md              # 本文件（工作区备份，与 web/PROJECT_LOG.md 同步）
+├── 04_项目日志.md              # 本文件（工作区副本，与 web/PROJECT_LOG.md 同步）
 ├── weeks/
-│   └── 第01周_2026-11-30.md    # 第一周逐日清单（基线测试 + 发音元音专项）
-└── web/                        # Git 仓库根目录（推送至 GitHub Pages）
+│   └── 第01周_xxxx-xx-xx.md    # 逐日执行清单
+└── web/                        # Git 仓库根目录（部署至 GitHub Pages）
     ├── index.html              # 单页应用入口、侧边/底部 SVG 导航、PWA meta
     ├── style.css               # 暖纸色 + 赤陶色主题、深色模式、动效与响应式布局
     ├── data.js                 # 计划静态数据（GOALS/RULES/PRON/WRITING/PROMPTS/PHASES/WEEK1）
     ├── app.js                  # 路由、6 大视图、本地存储、Gist 云同步、动效控制
     ├── manifest.json           # PWA 配置（standalone，theme_color: #f5f1ea）
     ├── icon.svg                # PWA 应用图标
-    └── PROJECT_LOG.md          # 本文件的 GitHub 同步副本
+    └── PROJECT_LOG.md          # 本文件的仓库同步副本
 ```
 
-> **注意**：Git 仓库初始化在 `web/` 目录内（`web/.git`），只托管纯前端静态代码与本日志，**绝不提交**用户的个人 Token 或隐私学习记录。
+> **安全原则**：Git 仓库仅托管纯前端静态代码与通用文档，**绝不提交**使用者的个人 Token、账号密码或隐私学习记录。
 
 ---
 
@@ -56,23 +51,23 @@ d:\Documents\Agent\Antigravity\English Learning\
      ```json
      {
        "version": 1,
-       "updatedAt": 1764370000000,
-       "settings": { "startDate": "2026-11-30", "accent": "us | uk | ''" },
-       "days": { "YYYY-MM-DD": { "items": { "0": true }, "anki": false, "ext": 20, "note": "", "_ts": 0 } },
+       "updatedAt": 0,
+       "settings": { "startDate": "YYYY-MM-DD", "accent": "us | uk | ''" },
+       "days": { "YYYY-MM-DD": { "items": { "0": true }, "anki": false, "ext": 0, "note": "", "_ts": 0 } },
        "weeks": { "1": { "human": false, "progress": "", "block": "", "adjust": "", "_ts": 0 } },
        "metrics": [{ "id": "...", "date": "YYYY-MM-DD", "wpm": "", "listen": "", "speak": "", "write": "", "note": "", "_ts": 0 }],
        "expressions": [{ "id": "...", "date": "YYYY-MM-DD", "expr": "", "meaning": "", "source": "", "mine": "", "anki": false, "used": false, "_ts": 0 }],
        "milestones": { "p1-0": true },
-       "deleted": { "<id>": 1764370000000 }
+       "deleted": { "<id>": 0 }
      }
      ```
   2. `english-plan-sync-v1`（**仅存本机，绝不上传/导出**）：
      ```json
-     { "token": "ghp_...", "gistId": "...", "lastSync": 0 }
+     { "token": "", "gistId": "", "lastSync": 0 }
      ```
 - **云同步机制（GitHub 私有 Gist）**：
-  - 放弃了校园网盘 WebDAV（存在 CORS 跨域拦截），采用 GitHub Private Gist（文件名 `english-plan-state.json`）。
-  - 首次输入 Token 时自动查找已有 `english-plan-state.json` 或创建新私有 Gist；换设备只需粘贴同一个 Token 即可自动发现。
+  - 采用 GitHub Private Gist（文件名 `english-plan-state.json`），避免第三方 WebDAV 常见的浏览器 CORS 跨域拦截。
+  - 首次输入仅含 `gist` 权限的 Token 时，自动查找已有 `english-plan-state.json` 或创建新私有 Gist；换设备只需粘贴同一个 Token 即可自动发现并合并。
   - `mergeStates(local, remote)` 按日期/ID + `_ts` 无损合并，`deleted` 墓碑表保留 90 天以同步删除操作。
   - 触发时机：启动拉取、切回标签页（`visibilitychange` > 30s）拉取、编辑后 2 秒防抖推送、手动点击同步。
 
@@ -94,11 +89,11 @@ d:\Documents\Agent\Antigravity\English Learning\
    - 全局 `pointerdown` 涟漪会给点击目标加 `.ripple-host { overflow: hidden }`。`.toggle-row` 必须保留水平内边距（`padding: 9px 10px; margin: 0 -10px; border-radius: 10px;`），否则 `.check` 弹性放大时左侧会被切平。
 5. **短页面切换防抖动**
    - 仅在桌面端（`@media (min-width: 761px)`）设置 `html { overflow-y: scroll; scrollbar-gutter: stable; }`；`render()` 必须先执行 `window.scrollTo(0, 0)` 再替换 HTML 与播放 `.view-enter` 动画。
-6. **120Hz 高刷抽屉性能**
-   - 禁止用 `grid-template-rows: 0fr → 1fr` 给包含多张 `<table>` 的阶段抽屉做动画（会每帧触发表格重排掉帧）。
-   - 当前方案：`animateDrawer()` 单次测量高度 + Web Animations API + `translate3d` GPU 合成 + `.card/.phase/.phase-drawer/.phase-body` 启用 `contain: layout style / paint` + 移动端底栏 `backdrop-filter: blur(10px)`。
-7. **已知平台限制（无需再折腾）**
-   - OriginOS 5 + Android Chrome WebAPK 底部小白条的底色由 Chromium 外壳控制，网页侧已做 `100dvh` + `env(safe-area-inset-*)` 适配，用户已接受现状。
+6. **120Hz 高刷抽屉性能与移动端排版**
+   - 禁止在「计划」页使用多列 `<table>`（手机端会竖向挤字）或用 `grid-template-rows: 0fr → 1fr` 给复杂容器做动画（高刷屏易掉帧）。
+   - 当前方案：全宽卡片/步骤列表（`.goal-grid` / `.step-list` / `.info-list`）+ `animateDrawer()` 单次测量高度 + Web Animations API + `translate3d` GPU 合成 + `contain: layout style / paint` + 移动端底栏 `backdrop-filter: blur(10px)`。
+7. **已知平台限制**
+   - 部分 Android Chrome WebAPK 底部手势栏（小白条）底色由 Chromium 外壳控制，网页侧已做 `100dvh` + `env(safe-area-inset-*)` 适配。
 
 ---
 
@@ -115,7 +110,7 @@ git -C "web" commit -m "你的提交说明"
 git -C "web" push origin main
 ```
 
-- 每次更新完前端或计划后，同步更新 `04_项目日志.md` 和 `web/PROJECT_LOG.md` 并一并推送。
+- 每次更新前端或计划后，同步更新 `04_项目日志.md` 和 `web/PROJECT_LOG.md` 并一并推送。
 - 若修改了学习计划内容，确保 `01_英语学习总计划.md` 与 `web/data.js` 一致。
 
 ---
@@ -124,25 +119,25 @@ git -C "web" push origin main
 
 ### 2026-11-29
 - **视觉升级**：重构 `web/style.css`、`web/index.html` 为暖纸色 + 赤陶色主题，替换为线条 SVG 图标与衬线标题排版。
-- **GitHub 私有 Gist 云同步 + PWA 部署**（`1d93696`）：新增 `manifest.json`、`icon.svg`、`mergeStates` 无损合并与自动同步逻辑；初始化 `web/` 仓库并推送至 `lcymiss/English-learning` 开启 GitHub Pages。
+- **GitHub 私有 Gist 云同步 + PWA 部署**（`1d93696`）：新增 `manifest.json`、`icon.svg`、`mergeStates` 无损合并与自动同步逻辑；配置 GitHub Pages 部署。
 - **PWA 返回键与交互动效**（`c3b323a`）：实现 2 层历史栈返回逻辑；新增全局 `pointerdown` 点击涟漪；任务勾选改为原地更新 DOM，修复进度条增减动画并加入流光与 100% 完成变色。
 - **消除「表达」页切换抖动**（`c7e9910`）：桌面端固定滚动条槽位，修正 `render()` 滚动与进场动画顺序，消除 `<select>` 二次重排。
 - **全面屏安全区适配**（`0e5c0f7`）：统一 `manifest.json` `theme_color` 为 `#f5f1ea`，适配 `100dvh` 与 `env(safe-area-inset-*)`。
-- **计划页抽屉动画与 120Hz 高刷优化**（`8bb0d7f`、`8515ab0`、`72664fe`）：将 `<details>` 重构为 Web Animations API 抽屉手风琴，加入 `contain` 隔离与 GPU 合成以适配 vivo X200 Ultra 120Hz 屏幕；修复 `.toggle-row` 勾选圆圈左侧被裁切问题。
-- **建立 Agent 级项目日志与交接文档**（`8f921df`）：创建并升级 `04_项目日志.md` 与 `web/PROJECT_LOG.md` 并同步至 GitHub。
-- **计划页移动端排版重构**：移除「计划」页内导致手机竖向挤字的多列 `<table>`（目标预期、每周结构、发音专项、A/B 日步骤、真人口语渠道、费用说明），全面改为全宽卡片与上下行时间线（`.goal-grid` / `.step-list` / `.info-list`），同时进一步降低了 120Hz 抽屉展开的布局开销。
+- **计划页抽屉动画与 120Hz 高刷优化**（`8bb0d7f`、`8515ab0`、`72664fe`）：将 `<details>` 重构为 Web Animations API 抽屉手风琴，加入 `contain` 隔离与 GPU 合成；修复 `.toggle-row` 勾选圆圈左侧被裁切问题。
+- **计划页移动端排版重构**（`c393e34`）：移除「计划」页内导致手机竖向挤字的多列 `<table>`，全面改为全宽卡片与上下行步骤列表。
+- **交接文档脱敏**（`8f921df` 及本次提交）：建立通用 Agent 交接文档并移除所有个人隐私信息，使用者信息段留空由新 Agent 询问。
 
 ### 2026-11-28
-- **学习计划制定（v1 → v2）**：明确用户画像与 18 个月现实预期；制定 A/B 日整块 1 小时深潜闭环、4 周发音专项、计划外 Anki 与泛听、第 3 个月起真人口语；输出 `01_英语学习总计划.md`、`02_进度追踪表.md`、`03_表达积累本.md`、`weeks/第01周_2026-11-30.md`。
+- **学习计划制定（v1 → v2）**：建立 A/B 日整块 1 小时深潜闭环、4 周发音专项、计划外 Anki 与泛听、阶段性真人口语体系；输出总计划、进度表、表达本与第一周清单。
 - **可交互本地网页 v1**：完成 `web/` 下 6 个页面（今日/计划/打卡/指标/表达/设置），含本地存储、趋势图、热力图、AI 提示词一键复制与 Anki 填空卡导出。
 
 ---
 
-## 7. 待办与下一步方向
+## 7. 可选迭代方向
 
-- [ ] 2026-11-30（周一）正式启动第 1 周，完成 4 项基线指标测试并录入网页。
-- [ ] 第 1 周结束后（2026-12-06），根据实际基线数据与复盘卡点，评估是否微调 `web/data.js` 中的第 2 周节奏或提示词。
-- [ ] 可选增强：为 PWA 添加轻量 Service Worker 以支持离线打开网页；为「今日」页增加内置 20/25 分钟倒计时器。
+- [ ] 为 PWA 添加轻量 Service Worker 以支持离线打开网页。
+- [ ] 为「今日」页增加内置 20/25 分钟倒计时器。
+- [ ] 根据使用者第 1 周基线数据与复盘卡点，动态微调 `web/data.js` 中的后续周次节奏与提示词。
 
 ---
 
