@@ -115,6 +115,9 @@ function dayRatio(date) {
 
 /* ========== 工具 ========== */
 const $ = s => document.querySelector(s);
+function haptic(pattern = 10) {
+  try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
@@ -193,6 +196,7 @@ function onToday(act, el) {
     const p = dayPlan(curDate);
     const done = p.items.filter((_, idx) => r.items[idx]).length;
     const pct = Math.round(done / p.items.length * 100);
+    if (nextDone) haptic(pct === 100 ? [10, 45, 16] : 8);
     const fillEl = $('#prog-fill'), cntEl = $('#prog-count');
     if (fillEl) {
       fillEl.style.width = pct + '%';
@@ -212,6 +216,7 @@ function onToday(act, el) {
   }
   else if (act === 'anki') {
     const r = getDay(curDate, true); r.anki = !r.anki; r._ts = Date.now(); save();
+    if (r.anki) haptic(8);
     const chk = el.querySelector('.check');
     if (chk) {
       chk.classList.toggle('on', r.anki);
@@ -902,6 +907,7 @@ function goTo(view, opts) {
     return;
   }
   if (view === 'today') {
+    haptic(10);
     if (hasHomeUnder) {
       history.back();
       return;
@@ -909,10 +915,12 @@ function goTo(view, opts) {
     history.replaceState({ tab: 'today' }, '', '#today');
     activeView = 'today';
   } else if (cur === 'today') {
+    haptic(10);
     history.pushState({ tab: view }, '', '#' + view);
     hasHomeUnder = true;
     activeView = view;
   } else {
+    haptic(10);
     history.replaceState({ tab: view }, '', '#' + view);
     hasHomeUnder = true;
     activeView = view;
