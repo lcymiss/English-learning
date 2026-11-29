@@ -10,7 +10,7 @@ const TYPE_LABEL = { A: 'A 日 · 听说', B: 'B 日 · 读写', S: '综合日' 
 function defaultState() {
   return {
     version: 1, updatedAt: 0,
-    settings: { startDate: '2026-11-30', accent: '' },
+    settings: { startDate: '2026-11-30', accent: '', haptic: true, hapticMs: 30 },
     days: {},        // 'YYYY-MM-DD': { items: {0:true}, anki: bool, ext: 分钟, note: '', _ts }
     weeks: {},       // '1': { human: bool, progress, block, adjust, _ts }
     metrics: [],     // { id, date, wpm, listen, speak, write, ext, note, _ts }
@@ -115,8 +115,19 @@ function dayRatio(date) {
 
 /* ========== 工具 ========== */
 const $ = s => document.querySelector(s);
-function haptic(pattern = 10) {
-  try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+function haptic(kind = 'tap') {
+  if (state.settings.haptic === false) return false;
+  const base = Number(state.settings.hapticMs) || 30;
+  const pattern = Array.isArray(kind) ? kind
+    : kind === 'done' ? [base, 50, Math.round(base * 1.4)]
+    : kind === 'light' ? Math.max(15, Math.round(base * 0.75))
+    : base;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      return !!navigator.vibrate(pattern);
+    }
+  } catch (e) { /* ignore */ }
+  return false;
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 let toastTimer;
@@ -196,7 +207,7 @@ function onToday(act, el) {
     const p = dayPlan(curDate);
     const done = p.items.filter((_, idx) => r.items[idx]).length;
     const pct = Math.round(done / p.items.length * 100);
-    if (nextDone) haptic(pct === 100 ? [10, 45, 16] : 8);
+    if (nextDone) haptic(pct === 100 ? 'done' : 'light');
     const fillEl = $('#prog-fill'), cntEl = $('#prog-count');
     if (fillEl) {
       fillEl.style.width = pct + '%';
@@ -216,7 +227,7 @@ function onToday(act, el) {
   }
   else if (act === 'anki') {
     const r = getDay(curDate, true); r.anki = !r.anki; r._ts = Date.now(); save();
-    if (r.anki) haptic(8);
+    if (r.anki) haptic('light');
     const chk = el.querySelector('.check');
     if (chk) {
       chk.classList.toggle('on', r.anki);
@@ -328,6 +339,7 @@ function onPlan(act, el) {
   if (act === 'ms') {
     const k = el.dataset.k, next = !state.milestones[k];
     state.milestones[k] = next; save();
+    if (next) haptic('light');
     const chk = el.querySelector('.check');
     if (chk) { chk.classList.toggle('on', next); chk.textContent = next ? '✓' : ''; chk.classList.remove('pop'); void chk.offsetWidth; if (next) chk.classList.add('pop'); }
     const box = el.closest('.phase'), pid = box && box.dataset.pid;
@@ -402,6 +414,7 @@ function onCheckin(act, el) {
   else if (act === 'goday') { curDate = el.dataset.d; goTo('today'); return true; }
   else if (act === 'human') {
     const w = state.weeks[curWeek] = state.weeks[curWeek] || {}; w.human = !w.human; w._ts = Date.now(); save();
+    if (w.human) haptic('light');
     const chk = el.querySelector('.check');
     if (chk) { chk.classList.toggle('on', w.human); chk.textContent = w.human ? '✓' : ''; chk.classList.remove('pop'); void chk.offsetWidth; if (w.human) chk.classList.add('pop'); }
     return true;
@@ -720,12 +733,24 @@ function scheduleSync() {
 let showToken = false;
 function viewSettings() {
   const a = state.settings.accent;
+  const hOn = state.settings.haptic !== false;
+  const hMs = Number(state.settings.hapticMs) || 30;
   const connected = !!syncCfg.token;
   const lastText = syncCfg.lastSync ? new Date(syncCfg.lastSync).toLocaleString() : '尚未同步';
   return `<h1>设置</h1>
   <div class="card"><h2>计划</h2>
     <label class="field"><span>开始日期（建议选周一）</span><input type="date" id="s-start" value="${state.settings.startDate}"></label>
     <label class="field"><span>发音方向</span><select id="s-accent"><option value="">还没决定</option><option value="us" ${a === 'us' ? 'selected' : ''}>美音 · Rachel's English</option><option value="uk" ${a === 'uk' ? 'selected' : ''}>英音 · BBC Learning English</option></select></label></div>
+  <div class="card"><h2>交互与振动（移动端）</h2>
+    <div class="toggle-row" data-act="togglehaptic"><div class="check ${hOn ? 'on' : ''}">${hOn ? '✓' : ''}</div><span>切换页面与打钩时启用振动反馈</span></div>
+    <label class="field" style="margin-top:8px"><span>振动强度</span>
+      <select id="s-hms" ${hOn ? '' : 'disabled'}>
+        <option value="18" ${hMs === 18 ? 'selected' : ''}>轻（18ms）</option>
+        <option value="30" ${hMs === 30 ? 'selected' : ''}>中（30ms · 推荐）</option>
+        <option value="50" ${hMs === 50 ? 'selected' : ''}>强（50ms）</option>
+      </select></label>
+    <div class="row"><button class="btn sm" data-act="testhaptic">测试振动</button><span class="muted" id="haptic-diag"></span></div>
+    <p class="muted" style="margin:8px 0 0">若点测试仍无震感，请检查手机「设置 → 声音与振动 → 触感反馈 / 系统触感」是否开启，以及是否关闭了省电/免打扰模式。</p></div>
   <div class="card"><h2>云同步（GitHub 私有 Gist）</h2>
     ${connected
       ? `<div class="chips"><span class="chip ${syncUI.status === 'err' ? 'gray' : 'ok'}">${syncUI.status === 'syncing' ? '同步中…' : syncUI.status === 'err' ? '同步失败' : '已连接'}</span>
@@ -754,9 +779,10 @@ function viewSettings() {
     <button class="btn danger" data-act="reset">清空所有数据</button></div></div>`;
 }
 function afterSettings() {
-  const st = $('#s-start'), ac = $('#s-accent'), f = $('#s-file');
+  const st = $('#s-start'), ac = $('#s-accent'), hm = $('#s-hms'), f = $('#s-file');
   st.onchange = () => { if (!st.value) return; state.settings.startDate = st.value; curDate = null; curWeek = null; save(); renderAll(); toast('开始日期已更新'); };
   ac.onchange = () => { state.settings.accent = ac.value; save(); renderAll(); toast('已保存'); };
+  if (hm) hm.onchange = () => { state.settings.hapticMs = Number(hm.value) || 30; save(); haptic('tap'); toast('振动强度已更新'); };
   f.onchange = () => {
     const file = f.files[0]; if (!file) return;
     const rd = new FileReader();
@@ -774,6 +800,24 @@ function onSettings(act) {
   if (act === 'export') download(`english-plan-backup-${today()}.json`, JSON.stringify(state, null, 2), 'application/json');
   else if (act === 'import') $('#s-file').click();
   else if (act === 'toggletok') { showToken = !showToken; render(); }
+  else if (act === 'togglehaptic') {
+    const next = state.settings.haptic === false;
+    state.settings.haptic = next; save();
+    if (next) haptic('tap');
+    render('settings');
+  }
+  else if (act === 'testhaptic') {
+    const diag = $('#haptic-diag');
+    const ms = Number(state.settings.hapticMs) || 30;
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+      if (diag) diag.textContent = '当前浏览器不支持 Web 振动 API';
+      toast('当前浏览器不支持振动');
+      return true;
+    }
+    const ok = navigator.vibrate([ms, 60, ms]);
+    if (diag) diag.textContent = ok ? `已发送 ${ms}ms 双震指令（系统已接收）` : '浏览器拦截了振动指令';
+    toast(ok ? '已触发测试振动' : '振动被浏览器拦截');
+  }
   else if (act === 'gconnect') {
     const token = $('#g-token').value.trim(), gistId = $('#g-id').value.trim();
     if (!token) return toast('请先粘贴 GitHub Token'), true;
@@ -907,7 +951,7 @@ function goTo(view, opts) {
     return;
   }
   if (view === 'today') {
-    haptic(10);
+    haptic('tap');
     if (hasHomeUnder) {
       history.back();
       return;
@@ -915,12 +959,12 @@ function goTo(view, opts) {
     history.replaceState({ tab: 'today' }, '', '#today');
     activeView = 'today';
   } else if (cur === 'today') {
-    haptic(10);
+    haptic('tap');
     history.pushState({ tab: view }, '', '#' + view);
     hasHomeUnder = true;
     activeView = view;
   } else {
-    haptic(10);
+    haptic('tap');
     history.replaceState({ tab: view }, '', '#' + view);
     hasHomeUnder = true;
     activeView = view;
