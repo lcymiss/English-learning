@@ -10,7 +10,7 @@ const TYPE_LABEL = { A: 'A 日 · 听说', B: 'B 日 · 读写', S: '综合日' 
 function defaultState() {
   return {
     version: 1, updatedAt: 0,
-    settings: { startDate: '2026-11-30', accent: '', haptic: true, hapticMs: 30 },
+    settings: { startDate: '2026-11-30', accent: '', haptic: true, hapticMs: 30, ankiDeck: 'English Expressions', ankiUrl: 'http://127.0.0.1:8765', ankiAuto: false },
     days: {},        // 'YYYY-MM-DD': { items: {0:true}, anki: bool, ext: 分钟, note: '', _ts }
     weeks: {},       // '1': { human: bool, progress, block, adjust, _ts }
     metrics: [],     // { id, date, wpm, listen, speak, write, ext, note, _ts }
@@ -241,6 +241,7 @@ function onToday(act, el) {
     const expr = $('#q-expr').value.trim(); if (!expr) return toast('请先填写表达');
     state.expressions.unshift({ id: uid(), date: curDate, expr, meaning: $('#q-mean').value.trim(), source: $('#q-src').value.trim(), mine: '', anki: false, used: false, _ts: Date.now() });
     save(); toast('已添加');
+    if (state.settings.ankiAuto) pushToAnki({ silent: true });
   } else return false;
   render(); return true;
 }
@@ -493,7 +494,8 @@ function viewExpr() {
     <select id="e-filter" style="width:auto"><option value="all" ${exprUI.filter === 'all' ? 'selected' : ''}>全部</option><option value="noanki" ${exprUI.filter === 'noanki' ? 'selected' : ''}>未加入 Anki</option><option value="unused" ${exprUI.filter === 'unused' ? 'selected' : ''}>还没用过</option></select>
     <button class="btn primary" data-act="eform">${exprUI.form ? '收起' : '＋ 新增'}</button></div>
     <div class="row" style="margin-top:10px"><span class="muted grow">共 ${state.expressions.length} 条，${pending} 条未加入 Anki</span>
-    <button class="btn sm" data-act="eanki" ${pending ? '' : 'disabled'}>导出未加入的到 Anki</button></div></div>
+    <button class="btn sm primary" data-act="ankipush" ${pending ? '' : 'disabled'}>一键导入 Anki</button>
+    <button class="btn sm" data-act="eanki" ${pending ? '' : 'disabled'}>导出智能文件</button></div></div>
   ${exprUI.form ? `<div class="card"><h2>${exprUI.edit ? '编辑' : '新增'}表达</h2>
     <div class="grid2"><label class="field"><span>表达 *</span><input type="text" id="e-expr" value="${esc(ed.expr)}" placeholder="shore up"></label>
     <label class="field"><span>含义</span><input type="text" id="e-mean" value="${esc(ed.meaning)}" placeholder="加强、支撑（摇摇欲坠的东西）"></label></div>
@@ -525,23 +527,114 @@ function onExpr(act, el) {
     if (target) Object.assign(target, data);
     else state.expressions.unshift({ id: uid(), date: today(), anki: false, used: false, ...data });
     exprUI.form = false; exprUI.edit = null; save(); toast('已保存');
+    if (state.settings.ankiAuto) pushToAnki({ silent: true });
   }
   else if (act === 'eflag') { const e = find(); e[el.dataset.f] = !e[el.dataset.f]; e._ts = Date.now(); save(); }
   else if (act === 'edel') { if (!confirm('删除这条表达？')) return true; state.deleted[id] = Date.now(); state.expressions = state.expressions.filter(e => e.id !== id); save(); }
+  else if (act === 'ankipush') { pushToAnki({ silent: false }); return true; }
   else if (act === 'eanki') {
     const list = state.expressions.filter(e => !e.anki);
-    const clean = s => String(s || '').replace(/[\t\r\n]+/g, ' ');
-    const lines = list.map(e => {
-      const src = clean(e.source), ex = clean(e.expr);
-      const i = src.toLowerCase().indexOf(ex.toLowerCase());
-      const front = i >= 0 ? src.slice(0, i) + '{{c1::' + src.slice(i, i + ex.length) + '}}' + src.slice(i + ex.length) : `{{c1::${ex}}}${src ? ' — ' + src : ''}`;
-      return front + '\t' + clean(e.meaning) + (e.mine ? ' ｜ ' + clean(e.mine) : '');
-    });
+    const deck = (state.settings.ankiDeck || 'English Expressions').trim();
+    const lines = [
+      '#separator:tab',
+      '#html:false',
+      '#notetype:Cloze',
+      '#deck:' + deck,
+      '#tags column:3',
+      ...list.map(e => {
+        const c = buildCloze(e);
+        return c.front + '\t' + c.back + '\tenglish-plan';
+      }),
+    ];
     download(`anki-${today()}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
-    if (confirm(`已导出 ${list.length} 条。在 Anki 中选择「导入」，笔记类型选「填空题 (Cloze)」，分隔符选 Tab。\n\n是否把这些表达标记为"已加入 Anki"？`)) { const now = Date.now(); list.forEach(e => { e.anki = true; e._ts = now; }); save(); }
+    if (confirm(`已导出 ${list.length} 条（已内置 Cloze 模板与「${deck}」牌组头信息，Anki / AnkiDroid 导入时无需手动选配置）。\n\n是否把这些表达标记为"已加入 Anki"？`)) { const now = Date.now(); list.forEach(e => { e.anki = true; e._ts = now; }); save(); }
   }
   else return false;
   render(); return true;
+}
+
+/* ========== Anki 无感自动化导入（AnkiConnect + 智能文件头） ========== */
+function buildCloze(e) {
+  const clean = s => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
+  const src = clean(e.source), ex = clean(e.expr), mean = clean(e.meaning), mine = clean(e.mine);
+  const i = src.toLowerCase().indexOf(ex.toLowerCase());
+  const front = i >= 0
+    ? src.slice(0, i) + '{{c1::' + src.slice(i, i + ex.length) + '}}' + src.slice(i + ex.length)
+    : `{{c1::${ex}}}${src ? ' — ' + src : ''}`;
+  const back = mean + (mine ? (mean ? ' ｜ ' : '') + mine : '');
+  return { front, back };
+}
+
+async function ankiCall(action, params = {}) {
+  const url = (state.settings.ankiUrl || 'http://127.0.0.1:8765').trim();
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, version: 6, params }),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data.result;
+}
+
+let ankiBusy = false;
+async function pushToAnki({ silent = false } = {}) {
+  if (ankiBusy) return;
+  const list = state.expressions.filter(e => !e.anki);
+  if (!list.length) {
+    if (!silent) toast('没有待导入的表达');
+    return;
+  }
+  ankiBusy = true;
+  try {
+    const deck = (state.settings.ankiDeck || 'English Expressions').trim();
+    await ankiCall('createDeck', { deck });
+    const models = await ankiCall('modelNames');
+    const clozeModel = models.find(m => /^cloze$/i.test(m)) || models.find(m => /cloze|填空/i.test(m)) || 'Cloze';
+    const fields = await ankiCall('modelFieldNames', { modelName: clozeModel });
+    const f1 = fields[0] || 'Text', f2 = fields[1] || 'Back Extra';
+    let added = 0, skipped = 0;
+    const now = Date.now();
+    for (const e of list) {
+      const c = buildCloze(e);
+      try {
+        await ankiCall('addNote', {
+          note: {
+            deckName: deck,
+            modelName: clozeModel,
+            fields: { [f1]: c.front, [f2]: c.back },
+            options: { allowDuplicate: false, duplicateScope: 'deck' },
+            tags: ['english-plan'],
+          },
+        });
+        e.anki = true; e._ts = now; added++;
+      } catch (err) {
+        if (/duplicate/i.test(String(err.message))) {
+          e.anki = true; e._ts = now; skipped++;
+        } else {
+          throw err;
+        }
+      }
+    }
+    if (added > 0 || skipped > 0) {
+      save();
+      render('expr');
+      // 触发 Anki Desktop 同步到 AnkiWeb，让手机 AnkiDroid 自动收到新卡
+      try { await ankiCall('sync'); } catch (e) { /* 未登录 AnkiWeb 时忽略 */ }
+    }
+    if (!silent) {
+      toast(added ? `已直推 ${added} 条到 Anki 并触发同步` + (skipped ? `（跳过 ${skipped} 条重复）` : '') : `已跳过 ${skipped} 条重复表达`);
+    } else if (added > 0) {
+      toast(`已自动导入 ${added} 条到 Anki`);
+    }
+  } catch (err) {
+    if (!silent) {
+      toast('未连上本机 Anki（手机端请点「导出智能文件」，电脑端需打开 Anki 并配好 AnkiConnect）');
+    }
+  } finally {
+    ankiBusy = false;
+  }
 }
 
 /* ========== 云同步（GitHub 私有 Gist） ========== */
@@ -713,6 +806,7 @@ async function syncNow({ silent = false, push = true } = {}) {
     syncUI.status = 'ok'; syncUI.msg = '';
     if (!silent) toast('同步完成');
     if (mergedStr !== before || current() === 'settings') renderAll();
+    if (state.settings.ankiAuto && state.expressions.some(e => !e.anki)) pushToAnki({ silent: true });
   } catch (e) {
     syncUI.status = 'err'; syncUI.msg = e.message;
     if (!silent) toast('同步失败：' + e.message);
@@ -772,6 +866,23 @@ function viewSettings() {
       ${syncCfg.gistId ? `<a class="btn" href="https://gist.github.com/${encodeURIComponent(syncCfg.gistId)}" target="_blank" rel="noopener">查看 Gist</a>` : ''}
       ${connected ? `<button class="btn danger" data-act="gdisconnect">断开连接</button>` : ''}
     </div></div>
+  <div class="card"><h2>Anki 无感自动导入</h2>
+    <p class="muted">电脑端安装 <b>AnkiConnect</b> 插件后，打开网页或新增表达可自动直推到 Anki 并触发 AnkiWeb 同步到手机；手机端可使用「导出智能文件」直接导入 AnkiDroid。</p>
+    <div class="toggle-row" data-act="toggleankiauto"><div class="check ${state.settings.ankiAuto ? 'on' : ''}">${state.settings.ankiAuto ? '✓' : ''}</div><span>检测到本机 Anki 运行时，自动导入未加入的表达</span></div>
+    <div class="grid2" style="margin-top:8px">
+      <label class="field"><span>目标牌组名称</span><input type="text" id="s-adeck" value="${esc(state.settings.ankiDeck || 'English Expressions')}" placeholder="English Expressions"></label>
+      <label class="field"><span>AnkiConnect 地址</span><input type="text" id="s-aurl" value="${esc(state.settings.ankiUrl || 'http://127.0.0.1:8765')}" placeholder="http://127.0.0.1:8765"></label>
+    </div>
+    <div class="row">
+      <button class="btn sm" data-act="ankitest">测试连接</button>
+      <button class="btn sm" data-act="ankicors">复制 CORS 配置</button>
+      <span class="muted" id="anki-diag"></span>
+    </div>
+    <ol class="sync-steps" style="margin-top:10px">
+      <li>电脑打开 Anki → <b>工具 → 插件 → 获取插件</b>，输入代码 <code>2055492159</code> 安装 <b>AnkiConnect</b></li>
+      <li>在插件列表选中 <b>AnkiConnect → 配置</b>，把上方复制的配置里的 <code>webCorsOriginList</code> 粘贴进去，重启 Anki</li>
+      <li>保持 Anki 开启，点击上方「测试连接」成功即可开启无感自动导入</li>
+    </ol></div>
   <div class="card"><h2>本地备份</h2>
     <p class="muted">最后修改：${state.updatedAt ? new Date(state.updatedAt).toLocaleString() : '暂无记录'}</p>
     <div class="row"><button class="btn" data-act="export">导出备份（JSON）</button>
@@ -779,10 +890,12 @@ function viewSettings() {
     <button class="btn danger" data-act="reset">清空所有数据</button></div></div>`;
 }
 function afterSettings() {
-  const st = $('#s-start'), ac = $('#s-accent'), hm = $('#s-hms'), f = $('#s-file');
+  const st = $('#s-start'), ac = $('#s-accent'), hm = $('#s-hms'), ad = $('#s-adeck'), au = $('#s-aurl'), f = $('#s-file');
   st.onchange = () => { if (!st.value) return; state.settings.startDate = st.value; curDate = null; curWeek = null; save(); renderAll(); toast('开始日期已更新'); };
   ac.onchange = () => { state.settings.accent = ac.value; save(); renderAll(); toast('已保存'); };
   if (hm) hm.onchange = () => { state.settings.hapticMs = Number(hm.value) || 30; save(); haptic('tap'); toast('振动强度已更新'); };
+  if (ad) ad.onchange = () => { state.settings.ankiDeck = ad.value.trim() || 'English Expressions'; save(); toast('牌组名称已保存'); };
+  if (au) au.onchange = () => { state.settings.ankiUrl = au.value.trim() || 'http://127.0.0.1:8765'; save(); toast('AnkiConnect 地址已保存'); };
   f.onchange = () => {
     const file = f.files[0]; if (!file) return;
     const rd = new FileReader();
@@ -817,6 +930,26 @@ function onSettings(act) {
     const ok = navigator.vibrate([ms, 60, ms]);
     if (diag) diag.textContent = ok ? `已发送 ${ms}ms 双震指令（系统已接收）` : '浏览器拦截了振动指令';
     toast(ok ? '已触发测试振动' : '振动被浏览器拦截');
+  }
+  else if (act === 'toggleankiauto') {
+    state.settings.ankiAuto = !state.settings.ankiAuto; save();
+    if (state.settings.ankiAuto) { haptic('light'); pushToAnki({ silent: true }); }
+    render('settings');
+  }
+  else if (act === 'ankicors') {
+    const origin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : 'https://你的用户名.github.io';
+    copyText(JSON.stringify({ apiKey: null, apiLogPath: null, ignoreOriginList: [], webBindAddress: '127.0.0.1', webBindPort: 8765, webCorsOriginList: ['http://localhost', origin] }, null, 2));
+  }
+  else if (act === 'ankitest') {
+    const diag = $('#anki-diag');
+    if (diag) diag.textContent = '连接中…';
+    ankiCall('version').then(ver => {
+      if (diag) diag.textContent = `连接成功（AnkiConnect v${ver}）`;
+      toast('AnkiConnect 连接成功');
+    }).catch(() => {
+      if (diag) diag.textContent = '连接失败（请确认电脑已打开 Anki 并配好 CORS）';
+      toast('未连上 AnkiConnect');
+    });
   }
   else if (act === 'gconnect') {
     const token = $('#g-token').value.trim(), gistId = $('#g-id').value.trim();
@@ -1156,4 +1289,5 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
   });
   renderAll();
   if (syncCfg.token) syncNow({ silent: true, push: true });
+  else if (state.settings.ankiAuto) pushToAnki({ silent: true });
 }
