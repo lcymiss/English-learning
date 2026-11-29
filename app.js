@@ -36,6 +36,7 @@ function saveLocal() {
 function save(opts) {
   state.updatedAt = Date.now();
   saveLocal();
+  if (typeof markDirtyExcept === 'function') markDirtyExcept(activeView);
   if (!opts || !opts.noSync) scheduleSync();
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -693,7 +694,7 @@ async function syncNow({ silent = false, push = true } = {}) {
     saveSyncCfg();
     syncUI.status = 'ok'; syncUI.msg = '';
     if (!silent) toast('同步完成');
-    if (mergedStr !== before || current() === 'settings') render();
+    if (mergedStr !== before || current() === 'settings') renderAll();
   } catch (e) {
     syncUI.status = 'err'; syncUI.msg = e.message;
     if (!silent) toast('同步失败：' + e.message);
@@ -749,8 +750,8 @@ function viewSettings() {
 }
 function afterSettings() {
   const st = $('#s-start'), ac = $('#s-accent'), f = $('#s-file');
-  st.onchange = () => { if (!st.value) return; state.settings.startDate = st.value; curDate = null; curWeek = null; save(); toast('开始日期已更新'); };
-  ac.onchange = () => { state.settings.accent = ac.value; save(); toast('已保存'); };
+  st.onchange = () => { if (!st.value) return; state.settings.startDate = st.value; curDate = null; curWeek = null; save(); renderAll(); toast('开始日期已更新'); };
+  ac.onchange = () => { state.settings.accent = ac.value; save(); renderAll(); toast('已保存'); };
   f.onchange = () => {
     const file = f.files[0]; if (!file) return;
     const rd = new FileReader();
@@ -758,7 +759,7 @@ function afterSettings() {
       try {
         const s = JSON.parse(rd.result); if (!s || !s.version || !s.settings) throw new Error('格式不正确');
         if (!confirm('导入会覆盖当前所有数据，确定吗？')) return;
-        localStorage.setItem(KEY, JSON.stringify(s)); state = loadState(); curDate = null; curWeek = null; save(); toast('导入成功'); render();
+        localStorage.setItem(KEY, JSON.stringify(s)); state = loadState(); curDate = null; curWeek = null; save(); toast('导入成功'); renderAll();
       } catch (e) { toast('导入失败：' + e.message); }
     };
     rd.readAsText(file);
@@ -780,12 +781,12 @@ function onSettings(act) {
     syncCfg = { token: '', gistId: '', lastSync: 0 }; saveSyncCfg();
     syncUI.status = 'off'; syncUI.msg = ''; updateSyncUI(); render(); toast('已断开');
   }
-  else if (act === 'reset') { if (confirm('确定清空所有数据？此操作不可恢复。建议先导出备份。') && confirm('再确认一次：清空所有打卡、指标和表达？')) { state = defaultState(); save(); curDate = null; curWeek = null; render(); toast('已清空'); } }
+  else if (act === 'reset') { if (confirm('确定清空所有数据？此操作不可恢复。建议先导出备份。') && confirm('再确认一次：清空所有打卡、指标和表达？')) { state = defaultState(); save(); curDate = null; curWeek = null; renderAll(); toast('已清空'); } }
   else return false;
   return true;
 }
 
-/* ========== 路由（2 层历史栈：非首页按返回回首页，首页按返回退出 APP） ========== */
+/* ========== 路由与移动端 ViewPager 大画布（2 层返回栈 + 实时跟手可打断） ========== */
 const VIEWS = {
   today: { render: viewToday, on: onToday },
   plan: { render: viewPlan, on: onPlan },
@@ -797,8 +798,14 @@ const VIEWS = {
 const TAB_ORDER = ['today', 'plan', 'checkin', 'metrics', 'expr', 'settings'];
 let activeView = 'today';
 let hasHomeUnder = false;
-let pendingAnimDir = null;
+const dirtyPanes = new Set();
 
+function isMobile() {
+  return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+}
+function markDirtyExcept(view) {
+  TAB_ORDER.forEach(v => { if (v !== view) dirtyPanes.add(v); });
+}
 function current() {
   if (typeof location !== 'undefined') {
     const v = location.hash.slice(1);
@@ -807,14 +814,95 @@ function current() {
   return activeView || 'today';
 }
 
-function goTo(view, animDir) {
+function initPager() {
+  const main = $('#main');
+  if (!main || document.getElementById('pager-track')) return;
+  main.innerHTML = `<div class="pager"><div class="pager-track" id="pager-track">${TAB_ORDER.map(v => `<section class="page" id="page-${v}" data-page="${v}"></section>`).join('')}</div></div>`;
+}
+
+function renderPane(v) {
+  const el = document.getElementById('page-' + v);
+  if (!el) return;
+  const top = el.scrollTop;
+  el.innerHTML = VIEWS[v].render();
+  if (VIEWS[v].after) VIEWS[v].after();
+  el.scrollTop = top;
+  dirtyPanes.delete(v);
+}
+
+function refreshDirtyRange(fromIdx, toIdx) {
+  const lo = Math.max(0, Math.min(fromIdx, toIdx));
+  const hi = Math.min(TAB_ORDER.length - 1, Math.max(fromIdx, toIdx));
+  for (let i = lo; i <= hi; i++) {
+    const v = TAB_ORDER[i];
+    if (dirtyPanes.has(v)) renderPane(v);
+  }
+}
+
+function setNavActive(v) {
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === v));
+  TAB_ORDER.forEach(k => {
+    const el = document.getElementById('page-' + k);
+    if (el) el.classList.toggle('active', k === v);
+  });
+}
+
+function getTrackX() {
+  const track = document.getElementById('pager-track');
+  if (!track) return 0;
+  const tf = getComputedStyle(track).transform;
+  if (!tf || tf === 'none') return -TAB_ORDER.indexOf(activeView) * (track.clientWidth || window.innerWidth);
+  try { return new DOMMatrix(tf).m41; } catch (e) {
+    const m = tf.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*([^,]+),/);
+    return m ? parseFloat(m[1]) : 0;
+  }
+}
+
+function slideToView(view, { animate = true } = {}) {
+  const idx = TAB_ORDER.indexOf(view);
+  if (idx < 0) return;
+  const track = document.getElementById('pager-track');
+  setNavActive(view);
+  if (!track) return;
+  if (!isMobile()) {
+    track.style.transition = '';
+    track.style.transform = '';
+    if (dirtyPanes.has(view)) renderPane(view);
+    return;
+  }
+  const w = track.clientWidth || window.innerWidth || 1;
+  const curVisualIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, Math.round(-getTrackX() / w)));
+  refreshDirtyRange(curVisualIdx, idx);
+  const dist = Math.abs(idx - curVisualIdx);
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!animate || reduced) {
+    track.style.transition = 'none';
+    track.style.transform = `translate3d(${-idx * 100}%, 0, 0)`;
+    return;
+  }
+  // 跨多页切换时适当拉长时长，让中间页面清晰掠过
+  const ms = Math.min(270 + dist * 65, 480);
+  track.style.transition = `transform ${ms}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+  track.style.transform = `translate3d(${-idx * 100}%, 0, 0)`;
+}
+
+function goTo(view, opts) {
   if (!VIEWS[view]) view = 'today';
   const cur = current();
-  if (view === cur) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (view === cur) {
+    if (isMobile()) {
+      slideToView(view, { animate: true });
+      if (!opts || !opts.fromDrag) {
+        const pane = document.getElementById('page-' + view);
+        if (pane) pane.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return;
+  }
   if (view === 'today') {
     if (hasHomeUnder) {
-      // 弹出顶层页面回到首页，使历史栈深度保持为 1（在首页再按返回即可退出 APP）
-      pendingAnimDir = animDir || null;
       history.back();
       return;
     }
@@ -825,31 +913,31 @@ function goTo(view, animDir) {
     hasHomeUnder = true;
     activeView = view;
   } else {
-    // 非首页之间切换只替换栈顶，保证无论切多少次，按一次返回都直接回首页
     history.replaceState({ tab: view }, '', '#' + view);
     hasHomeUnder = true;
     activeView = view;
   }
-  render({ animate: animDir || true, scrollTop: true });
+  if (dirtyPanes.has(view)) renderPane(view);
+  slideToView(view, { animate: true });
+  if (!isMobile()) window.scrollTo(0, 0);
 }
 
-function render(opts) {
-  const v = current(), V = VIEWS[v], y = window.scrollY;
+function renderAll() {
+  initPager();
+  const v = current();
   activeView = v;
-  if (opts && opts.scrollTop) window.scrollTo(0, 0);
-  const main = $('#main');
-  main.innerHTML = V.render();
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === v));
-  if (V.after) V.after();
+  TAB_ORDER.forEach(k => renderPane(k));
+  slideToView(v, { animate: false });
   updateSyncUI();
-  if (opts && opts.animate) {
-    const cls = opts.animate === 'left' ? 'view-enter-left' : opts.animate === 'right' ? 'view-enter-right' : 'view-enter';
-    main.classList.remove('view-enter', 'view-enter-left', 'view-enter-right');
-    void main.offsetWidth;
-    main.classList.add(cls);
-  } else if (!(opts && opts.scrollTop)) {
-    window.scrollTo(0, y);
-  }
+}
+
+function render(targetView) {
+  initPager();
+  const v = targetView || current();
+  activeView = current();
+  renderPane(v);
+  setNavActive(activeView);
+  updateSyncUI();
 }
 
 /* ========== 点击涟漪反馈 ========== */
@@ -888,15 +976,18 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
     const v = current();
     hasHomeUnder = (v !== 'today');
     activeView = v;
-    const dir = pendingAnimDir;
-    pendingAnimDir = null;
-    render({ animate: dir || true, scrollTop: true });
+    if (dirtyPanes.has(v)) renderPane(v);
+    slideToView(v, { animate: true });
+    if (!isMobile()) window.scrollTo(0, 0);
   });
 
-  // 手机端左右滑动切换页面（避开屏幕边缘系统返回手势与横向滚动区域）
-  let sw = null;
+  window.addEventListener('resize', () => slideToView(current(), { animate: false }));
+
+  // 手机端实时跟手 ViewPager 滑动（同时显示相邻两页，随时可打断并回弹）
+  let drag = null;
   function inHScroll(el) {
     while (el && el !== document.body) {
+      if (el.classList && el.classList.contains('page')) return false;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
       if (el.scrollWidth > el.clientWidth + 4) {
         const ov = getComputedStyle(el).overflowX;
@@ -907,23 +998,72 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
     return false;
   }
   $('#main').addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) { sw = null; return; }
-    const t = e.touches[0], edge = 28;
-    if (t.clientX < edge || t.clientX > window.innerWidth - edge || inHScroll(e.target)) { sw = null; return; }
-    sw = { x: t.clientX, y: t.clientY, t: Date.now() };
-  }, { passive: true });
-  $('#main').addEventListener('touchend', e => {
-    if (!sw || !e.changedTouches.length) return;
-    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t;
-    sw = null;
-    if (dt > 650 || Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-    const idx = TAB_ORDER.indexOf(current());
-    if (idx < 0) return;
-    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
-    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
-      goTo(TAB_ORDER[nextIdx], dx < 0 ? 'right' : 'left');
+    if (!isMobile() || e.touches.length !== 1) { drag = null; return; }
+    const t = e.touches[0], edge = 24;
+    if (t.clientX < edge || t.clientX > window.innerWidth - edge || inHScroll(e.target)) { drag = null; return; }
+    const track = document.getElementById('pager-track');
+    if (!track) return;
+    const w = track.clientWidth || window.innerWidth || 1;
+    const curX = getTrackX();
+    const expectedX = -TAB_ORDER.indexOf(activeView) * w;
+    const interrupted = Math.abs(curX - expectedX) > 2;
+    if (interrupted) {
+      // 立即接管正在滑行中的大画布，实现随时打断
+      track.style.transition = 'none';
+      track.style.transform = `translate3d(${curX}px, 0, 0)`;
     }
+    const anchorIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, Math.round(-curX / w)));
+    refreshDirtyRange(anchorIdx - 1, anchorIdx + 1);
+    drag = { x0: t.clientX, y0: t.clientY, baseX: curX, curX, w, t0: Date.now(), locked: null, interrupted, anchorIdx };
   }, { passive: true });
+
+  $('#main').addEventListener('touchmove', e => {
+    if (!drag || e.touches.length !== 1) return;
+    const t = e.touches[0], dx = t.clientX - drag.x0, dy = t.clientY - drag.y0;
+    if (!drag.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      drag.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v';
+      if (drag.locked === 'h') {
+        const track = document.getElementById('pager-track');
+        if (track) track.style.transition = 'none';
+      }
+    }
+    if (drag.locked !== 'h') return;
+    e.preventDefault();
+    const track = document.getElementById('pager-track');
+    if (!track) return;
+    const minX = -(TAB_ORDER.length - 1) * drag.w, maxX = 0;
+    let nx = drag.baseX + dx;
+    if (nx > maxX) nx = maxX + (nx - maxX) * 0.26;
+    else if (nx < minX) nx = minX + (nx - minX) * 0.26;
+    drag.curX = nx;
+    track.style.transform = `translate3d(${nx}px, 0, 0)`;
+    const previewIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, Math.round(-nx / drag.w)));
+    setNavActive(TAB_ORDER[previewIdx]);
+  }, { passive: false });
+
+  function endDrag(e) {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (d.locked !== 'h') {
+      if (d.interrupted) slideToView(activeView, { animate: true });
+      return;
+    }
+    const t = (e.changedTouches && e.changedTouches[0]) || { clientX: d.x0 };
+    const dx = t.clientX - d.x0, dt = Math.max(Date.now() - d.t0, 1);
+    const vx = dx / dt;
+    let targetIdx;
+    if (Math.abs(vx) > 0.32 && Math.abs(dx) > 24) {
+      targetIdx = d.anchorIdx + (vx < 0 ? 1 : -1);
+    } else {
+      targetIdx = Math.round(-d.curX / d.w);
+    }
+    targetIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, targetIdx));
+    goTo(TAB_ORDER[targetIdx], { fromDrag: true });
+  }
+  $('#main').addEventListener('touchend', endDrag, { passive: true });
+  $('#main').addEventListener('touchcancel', endDrag, { passive: true });
 
   // 拦截底部/侧边导航点击
   $('#nav').addEventListener('click', e => {
@@ -946,7 +1086,9 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
     const act = el.dataset.act;
     if (act === 'copyprompt') { e.stopPropagation(); copyText(PROMPTS[el.dataset.k].text); return; }
     if (el.tagName === 'A') return;
-    VIEWS[current()].on(act, el);
+    const pane = el.closest('.page');
+    const viewName = (pane && pane.dataset.page) || current();
+    VIEWS[viewName].on(act, el);
   });
   $('#main').addEventListener('input', e => {
     const el = e.target;
@@ -960,6 +1102,6 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
       syncNow({ silent: true, push: true });
     }
   });
-  render();
+  renderAll();
   if (syncCfg.token) syncNow({ silent: true, push: true });
 }
