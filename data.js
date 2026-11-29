@@ -242,3 +242,26 @@ const COSTS = [
   { item: '播客 / Anki（安卓、电脑）/ YouTube', note: '免费（Anki iOS 版收费）' },
   { item: '真人口语', note: '可以完全免费（语言交换），付费每月约 $20–40' },
 ];
+
+const RESOURCE_LINKS = {
+  'The Economist: The Intelligence': { label: '打开 The Intelligence', url: 'https://www.economist.com/podcasts' },
+  'NPR Planet Money': { label: '打开 Planet Money', url: 'https://www.npr.org/podcasts/510289/planet-money' },
+  'The Daily (NYT)': { label: '打开 The Daily', url: 'https://www.nytimes.com/column/the-daily' },
+  'Freakonomics Radio': { label: '打开 Freakonomics Radio', url: 'https://freakonomics.com/podcasts/' },
+  'Hard Fork': { label: '打开 Hard Fork', url: 'https://www.nytimes.com/column/hard-fork' },
+  'Odd Lots': { label: '打开 Odd Lots', url: 'https://www.bloomberg.com/oddlots' },
+  'All-In Podcast': { label: '打开 All-In Podcast', url: 'https://allin.com/' },
+  'The Rest Is Politics': { label: '打开 The Rest Is Politics', url: 'https://podcasts.apple.com/podcast/the-rest-is-politics/id1611374685' },
+  'The Ezra Klein Show': { label: '打开 Ezra Klein Show', url: 'https://www.nytimes.com/column/ezra-klein-podcast' },
+  'Acquired': { label: '打开 Acquired', url: 'https://www.acquired.fm/' },
+  '《经济学人》Leaders 社论': { label: '打开《经济学人》Leaders', url: 'https://www.economist.com/leaders' },
+  '《经济学人》Science & Technology': { label: '打开《经济学人》科技版', url: 'https://www.economist.com/science-and-technology' },
+  '《经济学人》Business / Finance & Economics': { label: '打开《经济学人》财经版', url: 'https://www.economist.com/finance-and-economics' },
+  '《经济学人》Briefing': { label: '打开《经济学人》Briefing', url: 'https://www.economist.com/briefing' },
+  'Stratechery / Financial Times': { label: '打开 Financial Times', url: 'https://www.ft.com/' },
+  'Aeon 长文': { label: '打开 Aeon', url: 'https://aeon.co/' },
+  'The New Yorker / The Atlantic 特稿': { label: '打开 The New Yorker', url: 'https://www.newyorker.com/' },
+  '《经济学人》全刊挑读': { label: '打开《经济学人》', url: 'https://www.economist.com/' },
+  pron_us: { label: "打开 Rachel's English", url: 'https://www.youtube.com/@rachelsenglish' },
+  pron_uk: { label: '打开 BBC 发音教程', url: 'https://www.bbc.co.uk/learningenglish/english/features/pronunciation' },
+};

@@ -131,7 +131,8 @@ git -C "web" push origin main
 - **修复手机端无法下拉刷新**（`d35148a`）：移除 `web/style.css` 中 `html, body` 的 `overscroll-behavior-y: none`，恢复移动端 Chrome 与 PWA 原生下拉刷新。
 - **手机端左右滑动切页 → 重构为 ViewPager 横向大画布**（`c1ab0c2`、`9c8e604`）：6 个页面并排存在于同一个 `.pager-track` 中，无论滑动还是点底栏统一为连续横向滑动（跨多页时中间页面依次掠过），支持跟手同时显示两页、随时打断回弹；外层 `overflow: hidden` 彻底修复左滑时底栏下沉错位的问题。
 - **手机端微震动反馈与设置开关**（`1bc65cf`、`5edb8f9`）：基于 `navigator.vibrate` 为页面切换、任务/Anki/里程碑勾选加入触觉反馈；默认时长调至 30ms（适配 Android 线性马达感知阈值），并在「设置」页新增振动开关、轻/中/强三档强度与带 API 状态诊断的「测试振动」按钮。
-- **Anki 无感自动化导入**：在「表达」页与「设置」页接入 **AnkiConnect**（`127.0.0.1:8765`）直推能力，支持自动建牌组、自动识别中英文 Cloze 模板、去重导入、自动触发 AnkiWeb 同步，并支持开启「打开网页/新增表达时自动无感导入」；同时将离线导出升级为带 `#notetype`/`#deck`/`#separator` 智能文件头的格式，方便手机 AnkiDroid 一键导入。
+- **Anki 无感自动化导入**（`ab09ec3`）：在「表达」页与「设置」页接入 **AnkiConnect**（`127.0.0.1:8765`）直推能力，支持自动建牌组、自动识别中英文 Cloze 模板、去重导入、自动触发 AnkiWeb 同步，并支持开启「打开网页/新增表达时自动无感导入」；同时将离线导出升级为带 `#notetype`/`#deck`/`#separator` 智能文件头的格式，方便手机 AnkiDroid 一键导入。
+- **每日任务卡片直达训练资源链接**：在 `web/data.js` 与 `web/app.js` 中为每日听/读/发音/Anki 任务自动挂载官方直达链接按钮（如 *The Intelligence*、*Planet Money*、*The Daily*、《经济学人》对应板块、*Rachel's English* / *BBC* 发音、*AnkiWeb*），点击直达且不误触勾选。
 
 ### 2026-11-28
 - **学习计划制定（v1 → v2）**：建立 A/B 日整块 1 小时深潜闭环、4 周发音专项、计划外 Anki 与泛听、阶段性真人口语体系；输出总计划、进度表、表达本与第一周清单。

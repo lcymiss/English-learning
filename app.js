@@ -70,6 +70,37 @@ function resName() {
 }
 function fill(str, ctx) { return str.replace(/\{(\w+)\}/g, (m, k) => (ctx[k] != null ? ctx[k] : m)); }
 
+function pronLinks() {
+  const a = state.settings.accent;
+  if (a === 'us') return [RESOURCE_LINKS.pron_us];
+  if (a === 'uk') return [RESOURCE_LINKS.pron_uk];
+  return [RESOURCE_LINKS.pron_us, RESOURCE_LINKS.pron_uk];
+}
+
+function attachLinks(items, ctx, week, wd) {
+  return items.map(it => {
+    const links = [];
+    const text = (it.title || '') + ' ' + (it.desc || '');
+    if (ctx.pod && RESOURCE_LINKS[ctx.pod] && /盲听/.test(it.title)) links.push(RESOURCE_LINKS[ctx.pod]);
+    if (ctx.read && RESOURCE_LINKS[ctx.read] && /读|阅读/.test(it.title)) links.push(RESOURCE_LINKS[ctx.read]);
+    if (week === 1) {
+      if (wd === 1 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['The Economist: The Intelligence']);
+      if (wd === 2 && /阅读/.test(it.title)) links.push(RESOURCE_LINKS['《经济学人》Leaders 社论']);
+      if (wd === 3 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['NPR Planet Money']);
+      if (wd === 4 && /盲读/.test(it.title)) links.push(RESOURCE_LINKS['《经济学人》Science & Technology']);
+      if (wd === 5 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['The Daily (NYT)']);
+      if (wd === 6 && /盲读/.test(it.title)) links.push(RESOURCE_LINKS['《经济学人》Business / Finance & Economics']);
+    }
+    if (/Freakonomics Radio/i.test(text)) links.push(RESOURCE_LINKS['Freakonomics Radio']);
+    if (/Acquired/i.test(text)) links.push(RESOURCE_LINKS['Acquired']);
+    if (it.prompt === 'PRON') links.push(...pronLinks());
+    // 去重
+    const seen = new Set();
+    const uniq = links.filter(l => l && !seen.has(l.url) && seen.add(l.url));
+    return { ...it, links: uniq };
+  });
+}
+
 function dayPlan(date) {
   const week = weekOf(date), wd = parseD(date).getDay();
   const type = wd === 0 ? 'S' : (wd % 2 ? 'A' : 'B');
@@ -78,7 +109,8 @@ function dayPlan(date) {
   const P = PHASES[pi];
   const ctx = { res: resName() };
   if (week === 1 && WEEK1[wd]) {
-    return { date, week, wd, type, phase: pi, title: WEEK1[wd].title, items: WEEK1[wd].items.map(it => ({ ...it, desc: fill(it.desc, ctx) })) };
+    const raw = WEEK1[wd].items.map(it => ({ ...it, desc: fill(it.desc, ctx) }));
+    return { date, week, wd, type, phase: pi, title: WEEK1[wd].title, items: attachLinks(raw, ctx, week, wd) };
   }
   const slot = type === 'A' ? (wd - 1) / 2 : type === 'B' ? wd / 2 - 1 : 0;
   ctx.pod = P.podcasts[slot % P.podcasts.length];
@@ -98,7 +130,8 @@ function dayPlan(date) {
     else key = 'S';
     if (key !== 'S' || pi === 3) title = '真人口语';
   }
-  return { date, week, wd, type, phase: pi, title, items: P.tpl[key].map(it => ({ ...it, desc: fill(it.desc, ctx) })) };
+  const raw = P.tpl[key].map(it => ({ ...it, desc: fill(it.desc, ctx) }));
+  return { date, week, wd, type, phase: pi, title, items: attachLinks(raw, ctx, week, wd) };
 }
 
 function getDay(date, create) {
@@ -169,12 +202,13 @@ function viewToday() {
       <div class="check">${rec.items[i] ? '✓' : ''}</div>
       <div class="task-body"><div class="task-top"><span class="time">${it.t}</span><span class="task-title">${esc(it.title)}</span></div>
       <p>${esc(it.desc)}</p>
-      ${it.prompt || it.metric ? `<div class="actions">
+      ${it.prompt || it.metric || (it.links && it.links.length) ? `<div class="actions">
+        ${(it.links || []).map(l => `<a class="btn sm" href="${l.url}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}
         ${it.prompt ? `<button class="btn sm" data-act="copyprompt" data-k="${it.prompt}">复制「${PROMPTS[it.prompt].name}」提示词</button>` : ''}
         ${it.metric ? `<a class="btn sm" href="#metrics">去记录指标</a>` : ''}</div>` : ''}
       </div></div>`).join('');
 
-  h += `<div class="card"><h2>1 小时之外</h2>
+  h += `<div class="card"><div class="row" style="margin-bottom:4px"><h2 class="grow" style="margin:0">1 小时之外</h2><a class="btn sm" href="https://ankiweb.net/" target="_blank" rel="noopener">AnkiWeb ↗</a></div>
     <div class="toggle-row" data-act="anki"><div class="check ${rec.anki ? 'on' : ''}">${rec.anki ? '✓' : ''}</div><span>Anki 复习 10 分钟</span></div>
     <label class="field"><span>今日泛听（分钟）</span><input type="number" min="0" step="5" data-field="ext" value="${rec.ext || ''}" placeholder="通勤、做饭时听了多久"></label>
     <label class="field"><span>今日笔记</span><textarea data-field="note" placeholder="今天的卡点、心得、想问 AI 的问题…">${esc(rec.note)}</textarea></label></div>`;
@@ -1262,6 +1296,8 @@ if (typeof document !== 'undefined' && document.getElementById('main')) {
   document.addEventListener('pointerdown', spawnRipple, { passive: true });
 
   $('#main').addEventListener('click', e => {
+    const extLink = e.target.closest('a[target="_blank"]');
+    if (extLink) return;
     const navLink = e.target.closest('a[href^="#"]');
     if (navLink) {
       const targetView = navLink.getAttribute('href').slice(1);
