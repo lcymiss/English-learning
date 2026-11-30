@@ -119,6 +119,9 @@ git -C "web" push origin main
 
 ## 6. 每日变更日志
 
+### 2026-11-30
+- **播客资源全面切换至 YouTube 频道**：弃用需登录/订阅的 *The Economist* 播客，将 `web/data.js`、`web/app.js` 中 3 个阶段的播客与直达按钮全面更新为免费带文稿的 YouTube 频道（第一阶段 *Lex Clips / Bloomberg Podcasts / The Diary Of A CEO*；第二阶段 *Dwarkesh Podcast / Hard Fork / Huberman Lab*；第三阶段 *All-In Podcast / The Rest Is Politics / The Ezra Klein Show / Acquired*）。
+
 ### 2026-11-29
 - **视觉升级**：重构 `web/style.css`、`web/index.html` 为暖纸色 + 赤陶色主题，替换为线条 SVG 图标与衬线标题排版。
 - **GitHub 私有 Gist 云同步 + PWA 部署**（`1d93696`）：新增 `manifest.json`、`icon.svg`、`mergeStates` 无损合并与自动同步逻辑；配置 GitHub Pages 部署。
