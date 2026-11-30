@@ -244,9 +244,9 @@ const COSTS = [
 ];
 
 const RESOURCE_LINKS = {
-  'The Economist: The Intelligence': { label: '打开 The Intelligence', url: 'https://www.economist.com/podcasts' },
+  'The Economist: The Intelligence': { label: '打开 The Intelligence', url: 'https://shows.acast.com/the-intelligence' },
   'NPR Planet Money': { label: '打开 Planet Money', url: 'https://www.npr.org/podcasts/510289/planet-money' },
-  'The Daily (NYT)': { label: '打开 The Daily', url: 'https://www.nytimes.com/column/the-daily' },
+  'The Daily (NYT)': { label: '打开 The Daily', url: 'https://podcasts.apple.com/podcast/the-daily/id1200361736' },
   'Freakonomics Radio': { label: '打开 Freakonomics Radio', url: 'https://freakonomics.com/podcasts/' },
   'Hard Fork': { label: '打开 Hard Fork', url: 'https://www.nytimes.com/column/hard-fork' },
   'Odd Lots': { label: '打开 Odd Lots', url: 'https://www.bloomberg.com/oddlots' },
