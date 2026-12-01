@@ -119,6 +119,9 @@ git -C "web" push origin main
 
 ## 6. 每日变更日志
 
+### 2026-12-01
+- **降低前期播客门槛（改为轻松向梯度）**：将第一阶段播客由重度深度访谈调整为低压力、节奏轻松的 YouTube 节目（*Waveform (MKBHD)*、*Wendover Productions*、*Deep Dive with Ali Abdaal*），深度访谈顺延至第二/三阶段（*Hard Fork / The Diary Of A CEO / Lex Clips* → *Dwarkesh Podcast / All-In Podcast / Acquired*）；同步更新总计划文档、网页 `data.js`/`app.js` 与每日定时提醒。
+
 ### 2026-11-30
 - **播客资源全面切换至 YouTube 频道**：弃用需登录/订阅的 *The Economist* 播客，将 `web/data.js`、`web/app.js` 中 3 个阶段的播客与直达按钮全面更新为免费带文稿的 YouTube 频道（第一阶段 *Lex Clips / Bloomberg Podcasts / The Diary Of A CEO*；第二阶段 *Dwarkesh Podcast / Hard Fork / Huberman Lab*；第三阶段 *All-In Podcast / The Rest Is Politics / The Ezra Klein Show / Acquired*）。
 

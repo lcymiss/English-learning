@@ -57,15 +57,15 @@ const PHASES = [
   {
     id: 'p1', name: '发音 + 去翻译化', months: [0, 3], level: 'B2+ → C1 入门',
     goal: '4 周发音专项；不再脑内翻译；无字幕专注听 25 分钟',
-    materials: ['听（YouTube）：Lex Clips、Bloomberg Podcasts、The Diary Of A CEO', '读：《经济学人》Leaders / Business / Science & Technology', '发音：Rachel\'s English（美音）或 BBC Learning English（英音），二选一'],
-    podcasts: ['Lex Clips', 'Bloomberg Podcasts', 'The Diary Of A CEO'],
+    materials: ['听（YouTube 轻松向）：Waveform (MKBHD)、Deep Dive with Ali Abdaal、Wendover Productions', '读：《经济学人》Leaders / Business / Science & Technology', '发音：Rachel\'s English（美音）或 BBC Learning English（英音），二选一'],
+    podcasts: ['Waveform (MKBHD)', 'Wendover Productions', 'Deep Dive with Ali Abdaal'],
     reading: ['《经济学人》Leaders 社论', '《经济学人》Science & Technology', '《经济学人》Business / Finance & Economics'],
-    sundayNote: '第 1–8 周：长播客 + 复盘；第 9 周起隔周换成 30 分钟真人口语',
+    sundayNote: '第 1–8 周：轻松长播客 + 复盘；第 9 周起隔周换成 30 分钟真人口语',
     tpl: {
       A_pron: [
-        { t: '00–20m', title: '盲听', desc: '在 YouTube 盲听 {pod} 前 20 分钟（关闭字幕、不暂停）。听完用英文写 5 个要点。' },
+        { t: '00–20m', title: '盲听', desc: '在 YouTube 轻松听 {pod} 前 20 分钟（关字幕、不暂停），像看日常视频一样抓大意，听完写 5 个要点。' },
         { t: '20–35m', title: '发音专项', desc: '{pron}', prompt: 'PRON' },
-        { t: '35–55m', title: 'AI 对话', desc: '先用英文复述 2 分钟，再让 AI 以同事身份追问。', prompt: 'A' },
+        { t: '35–55m', title: 'AI 对话', desc: '先用英文复述 2 分钟，再让 AI 以朋友/同事身份轻松聊。', prompt: 'A' },
         { t: '55–60m', title: '复盘', desc: '让 AI 列出 5 句最中式的话 + 母语版本，记入表达本并做成 Anki 卡。' },
       ],
       A: [
@@ -81,7 +81,7 @@ const PHASES = [
         { t: '45–60m', title: 'AI 精修 + 朗读', desc: '三层精修，读完反馈，朗读改后版本。', prompt: 'B' },
       ],
       S: [
-        { t: '00–40m', title: '长播客盲听', desc: '在 YouTube 盲听一期 40 分钟左右的深度访谈（如 Dwarkesh Podcast），听不懂很正常。' },
+        { t: '00–40m', title: '长播客盲听', desc: '在 YouTube 听 40 分钟轻松科技闲聊（Waveform 整期或 Ali Abdaal 访谈），重在培养“听着不累”的习惯。' },
         { t: '40–50m', title: '重听难点', desc: '重听本周最难的片段。' },
         { t: '50–55m', title: '表达抽查', desc: '用 AI 抽查本周表达。', prompt: 'S' },
         { t: '55–60m', title: '周复盘', desc: '英文口头总结 3 分钟，并在「打卡」页填写周复盘。' },
@@ -92,13 +92,13 @@ const PHASES = [
         { t: '50–60m', title: '周复盘', desc: '记下真人对话里卡住的表达，填写周复盘。' },
       ],
     },
-    milestones: ['20 分钟 Lex Clips / Bloomberg 播客：5 个要点至少 4 个正确', '800 词《经济学人》6 分钟内读完', '录音对比第 1 周，元音、重音明显改善', '完成至少 2 次真人口语'],
+    milestones: ['20 分钟 Waveform / Wendover：5 个要点至少 4 个正确', '800 词《经济学人》6 分钟内读完', '录音对比第 1 周，元音、重音明显改善', '完成至少 2 次真人口语'],
   },
   {
     id: 'p2', name: '提速与思辨', months: [3, 9], level: '稳固 C1',
     goal: '阅读 200 WPM；60 分钟双人播客能听懂；真人对话不怯场',
-    materials: ['听（YouTube）：Dwarkesh Podcast、Hard Fork、Huberman Lab', '读：《经济学人》Briefing、Financial Times、Stratechery、Aeon', '写作参考书：On Writing Well（William Zinsser）'],
-    podcasts: ['Dwarkesh Podcast', 'Hard Fork', 'Huberman Lab'],
+    materials: ['听（YouTube 进阶向）：Hard Fork、The Diary Of A CEO、Lex Clips', '读：《经济学人》Briefing、Financial Times、Stratechery、Aeon', '写作参考书：On Writing Well（William Zinsser）'],
+    podcasts: ['Hard Fork', 'The Diary Of A CEO', 'Lex Clips'],
     reading: ['《经济学人》Briefing', 'Stratechery / Financial Times', 'Aeon 长文'],
     sundayNote: '单周一次性听完 60 分钟播客；双周 30 分钟真人口语',
     tpl: {
@@ -115,7 +115,7 @@ const PHASES = [
         { t: '45–60m', title: 'AI 精修', desc: '重点看逻辑跳跃、模糊用词、句式单调。', prompt: 'B' },
       ],
       S: [
-        { t: '00–55m', title: '整期盲听', desc: '一次性无字幕听完 1 期 60 分钟 YouTube 播客（如 Hard Fork / Dwarkesh Podcast），写 6 个以上要点。' },
+        { t: '00–55m', title: '整期盲听', desc: '一次性无字幕听完 1 期 60 分钟 YouTube 播客（如 Hard Fork / The Diary Of A CEO），写 6 个以上要点。' },
         { t: '55–60m', title: '周复盘', desc: '在「打卡」页填写周复盘。' },
       ],
       S_human: [
@@ -124,13 +124,13 @@ const PHASES = [
         { t: '50–60m', title: '周复盘', desc: '记下卡住的表达，填写周复盘。' },
       ],
     },
-    milestones: ['一次性听完 60 分钟 Hard Fork / Dwarkesh Podcast，6 个以上要点基本正确', '阅读速度稳定 200 WPM', '20 分钟写出 300 词无明显中式表达的观点文', '与真人连续聊 30 分钟不明显卡顿'],
+    milestones: ['一次性听完 60 分钟 Hard Fork / The Diary Of A CEO，6 个以上要点基本正确', '阅读速度稳定 200 WPM', '20 分钟写出 300 词无明显中式表达的观点文', '与真人连续聊 30 分钟不明显卡顿'],
   },
   {
     id: 'p3', name: '复杂语境输出', months: [9, 18], level: 'C1+',
     goal: '达成 4 项目标',
-    materials: ['听（YouTube）：All-In Podcast、The Rest Is Politics、The Ezra Klein Show、Acquired', '读：《经济学人》全刊、The New Yorker、The Atlantic、本领域论文/白皮书'],
-    podcasts: ['All-In Podcast', 'The Rest Is Politics', 'The Ezra Klein Show'],
+    materials: ['听（YouTube 深度向）：Dwarkesh Podcast、All-In Podcast、Acquired、The Rest Is Politics', '读：《经济学人》全刊、The New Yorker、The Atlantic、本领域论文/白皮书'],
+    podcasts: ['Dwarkesh Podcast', 'All-In Podcast', 'The Rest Is Politics'],
     reading: ['The New Yorker / The Atlantic 特稿', '《经济学人》全刊挑读', '本领域英文论文 / 白皮书'],
     sundayNote: '每周 30 分钟真人口语 + 长播客或长文写作（单双周交替）',
     tpl: {
@@ -185,7 +185,7 @@ const PHASES = [
 /* 第 1 周逐日清单（按星期：1=周一 … 6=周六，0=周日） */
 const WEEK1 = {
   1: { title: '基线①：听力', items: [
-    { t: '00–20m', title: '盲听', desc: '在 YouTube 选一条 15–20 分钟的 Lex Clips 科技/AI 切片，关字幕盲听、不暂停。' },
+    { t: '00–20m', title: '盲听', desc: '在 YouTube 选一期 Waveform (MKBHD) 科技数码闲聊（听前 20 分钟），关字幕、不暂停，轻松抓大意。' },
     { t: '20–25m', title: '基线测试①：听力', desc: '用英文写 5 个要点，点开 YouTube「显示文稿」数出正确个数，记到「指标」页。', metric: true },
     { t: '25–40m', title: '发音：/iː/ vs /ɪ/', desc: 'sheep/ship、leave/live、feel/fill。看 {res} 视频 5 分钟 → 跟读 5 分钟 → 录音 5 分钟。保存这段录音作为发音基线。', prompt: 'PRON' },
     { t: '40–55m', title: 'AI 对话', desc: '复述 2 分钟 + AI 追问。今天不测时长，先熟悉流程。', prompt: 'A' },
@@ -199,7 +199,7 @@ const WEEK1 = {
     { t: '45–60m', title: 'AI 精修 + 朗读', desc: '三层精修，朗读改后版本。', prompt: 'B' },
   ] },
   3: { title: '基线③：口语', items: [
-    { t: '00–20m', title: '盲听', desc: '在 YouTube 盲听最新一期 Bloomberg Podcasts（如 Big Take，约 20 分钟），写 5 个要点。' },
+    { t: '00–20m', title: '盲听', desc: '在 YouTube 选一条 Wendover Productions（商业/科技/物流科普，约 15–20 分钟），关字幕盲听写 5 个要点。' },
     { t: '20–35m', title: '发音：/æ/ vs /e/、/uː/ vs /ʊ/', desc: 'bad/bed、man/men、had/head；fool/full、pool/pull。', prompt: 'PRON' },
     { t: '35–55m', title: '基线测试③：口语', desc: 'AI 对话，记录没有超过 5 秒卡顿的最长连续时间，记到「指标」页。对话中用上 2 个周二摘录的表达。', prompt: 'A', metric: true },
     { t: '55–60m', title: '复盘', desc: '记表达本，做 Anki 卡。' },
@@ -211,7 +211,7 @@ const WEEK1 = {
     { t: '45–60m', title: 'AI 精修 + 朗读', desc: '三层精修，朗读改后版本。', prompt: 'B' },
   ] },
   5: { title: '首次 AI 辩论', items: [
-    { t: '00–20m', title: '盲听', desc: '在 YouTube 盲听 The Diary Of A CEO 最新访谈前 20 分钟，写 5 个要点。' },
+    { t: '00–20m', title: '盲听', desc: '在 YouTube 听 Deep Dive with Ali Abdaal（效率/职场/生活轻松聊，听前 20 分钟），写 5 个要点。' },
     { t: '20–35m', title: '发音：弱读 /ə/', desc: '练 about、banana、problem、the、to、of 在句子里的弱读；用 YouTube 文稿读 3 句，和原音对比。', prompt: 'PRON' },
     { t: '35–55m', title: 'AI 辩论', desc: '让 AI 持反方观点。', prompt: 'DEBATE' },
     { t: '55–60m', title: '复盘', desc: '记表达本，做 Anki 卡。' },
@@ -223,7 +223,7 @@ const WEEK1 = {
     { t: '45–60m', title: 'AI 精修', desc: '和周二的作文对比，找出自己的进步。', prompt: 'B' },
   ] },
   0: { title: '综合日', items: [
-    { t: '00–40m', title: '长播客盲听', desc: '在 YouTube 盲听一期 Dwarkesh Podcast 深度访谈（先听 40 分钟），提前感受第二阶段难度。' },
+    { t: '00–40m', title: '长播客盲听', desc: '在 YouTube 听 40 分钟 Waveform 轻松科技闲聊（或 Ali Abdaal 访谈），找“像听中文播客一样放松”的感觉。' },
     { t: '40–50m', title: '发音复习', desc: '把周一录的元音再录一遍，和基线对比。' },
     { t: '50–55m', title: '表达抽查', desc: '用 AI 抽查本周表达。', prompt: 'S' },
     { t: '55–60m', title: '周复盘', desc: '在「打卡」页填写第 1 周复盘。' },
@@ -244,15 +244,15 @@ const COSTS = [
 ];
 
 const RESOURCE_LINKS = {
+  'Waveform (MKBHD)': { label: '打开 Waveform (YouTube)', url: 'https://www.youtube.com/@Waveform' },
+  'Wendover Productions': { label: '打开 Wendover (YouTube)', url: 'https://www.youtube.com/@Wendoverproductions' },
+  'Deep Dive with Ali Abdaal': { label: '打开 Ali Abdaal (YouTube)', url: 'https://www.youtube.com/@DeepDivewithAliAbdaal' },
   'Lex Clips': { label: '打开 Lex Clips (YouTube)', url: 'https://www.youtube.com/@LexClips' },
-  'Bloomberg Podcasts': { label: '打开 Bloomberg Podcasts', url: 'https://www.youtube.com/@BloombergPodcasts' },
   'The Diary Of A CEO': { label: '打开 The Diary Of A CEO', url: 'https://www.youtube.com/@TheDiaryOfACEO' },
   'Dwarkesh Podcast': { label: '打开 Dwarkesh Podcast', url: 'https://www.youtube.com/@DwarkeshPatel' },
   'Hard Fork': { label: '打开 Hard Fork (YouTube)', url: 'https://www.youtube.com/@hardfork' },
-  'Huberman Lab': { label: '打开 Huberman Lab', url: 'https://www.youtube.com/@hubermanlab' },
   'All-In Podcast': { label: '打开 All-In Podcast', url: 'https://www.youtube.com/@allin' },
   'The Rest Is Politics': { label: '打开 The Rest Is Politics', url: 'https://www.youtube.com/@restispolitics' },
-  'The Ezra Klein Show': { label: '打开 Ezra Klein Show', url: 'https://www.youtube.com/@ezrakleinshow' },
   'Acquired': { label: '打开 Acquired (YouTube)', url: 'https://www.youtube.com/@AcquiredFM' },
   '《经济学人》Leaders 社论': { label: '打开《经济学人》Leaders', url: 'https://www.economist.com/leaders' },
   '《经济学人》Science & Technology': { label: '打开《经济学人》科技版', url: 'https://www.economist.com/science-and-technology' },

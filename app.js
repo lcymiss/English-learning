@@ -84,15 +84,17 @@ function attachLinks(items, ctx, week, wd) {
     if (ctx.pod && RESOURCE_LINKS[ctx.pod] && /盲听/.test(it.title)) links.push(RESOURCE_LINKS[ctx.pod]);
     if (ctx.read && RESOURCE_LINKS[ctx.read] && /读|阅读/.test(it.title)) links.push(RESOURCE_LINKS[ctx.read]);
     if (week === 1) {
-      if (wd === 1 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['Lex Clips']);
+      if (wd === 1 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['Waveform (MKBHD)']);
       if (wd === 2 && /阅读/.test(it.title)) links.push(RESOURCE_LINKS['《经济学人》Leaders 社论']);
-      if (wd === 3 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['Bloomberg Podcasts']);
+      if (wd === 3 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['Wendover Productions']);
       if (wd === 4 && /盲读/.test(it.title)) links.push(RESOURCE_LINKS['《经济学人》Science & Technology']);
-      if (wd === 5 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['The Diary Of A CEO']);
+      if (wd === 5 && /盲听/.test(it.title)) links.push(RESOURCE_LINKS['Deep Dive with Ali Abdaal']);
       if (wd === 6 && /盲读/.test(it.title)) links.push(RESOURCE_LINKS['《经济学人》Business / Finance & Economics']);
     }
-    if (/Dwarkesh Podcast/i.test(text)) links.push(RESOURCE_LINKS['Dwarkesh Podcast']);
+    if (/Waveform/i.test(text)) links.push(RESOURCE_LINKS['Waveform (MKBHD)']);
+    if (/Ali Abdaal/i.test(text)) links.push(RESOURCE_LINKS['Deep Dive with Ali Abdaal']);
     if (/Hard Fork/i.test(text)) links.push(RESOURCE_LINKS['Hard Fork']);
+    if (/The Diary Of A CEO/i.test(text)) links.push(RESOURCE_LINKS['The Diary Of A CEO']);
     if (/Acquired/i.test(text)) links.push(RESOURCE_LINKS['Acquired']);
     if (it.prompt === 'PRON') links.push(...pronLinks());
     // 去重
@@ -497,7 +499,7 @@ function viewMetrics() {
     <td><button class="btn sm danger" data-act="delmetric" data-id="${r.id}">删除</button></td></tr>`).join('')}</table></div>` : '<div class="empty">还没有记录。第 1 周的 4 项基线测完后记在这里。</div>'}
   <h3>测量方法</h3><ul class="clean muted">
     <li>阅读速度：800 词左右的《经济学人》文章计时，WPM = 字数 ÷ 分钟数</li>
-    <li>听力：盲听 1 期约 20 分钟 YouTube 播客（如 Lex Clips / Bloomberg Podcasts），写 5 个要点，对照 YouTube 文稿数出正确个数</li>
+    <li>听力：盲听 1 期约 20 分钟轻松向 YouTube 播客（如 Waveform / Wendover），写 5 个要点，对照 YouTube 文稿数出正确个数</li>
     <li>口语：与 AI 对话时，没有超过 5 秒卡顿的最长连续时间</li>
     <li>写作：20 分钟内写完的、可读的英文字数</li></ul></div>`;
 }
